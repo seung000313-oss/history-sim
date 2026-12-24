@@ -1,0 +1,215 @@
+{
+ "hp": 4,
+ "steps": 4,
+ "boss": 4,
+ "riskHurt": 2,
+ "rest": 1,
+ "hints": 2,
+ "warm": [
+  3,
+  5
+ ],
+ "bond": [
+  0,
+  40,
+  120,
+  230,
+  340
+ ],
+ "gain": {
+  "clear": 5,
+  "star": 3,
+  "field": 2,
+  "skill": 3,
+  "mend": 2,
+  "again": 0.5
+ },
+ "skill": {
+  "red": "risky",
+  "blue": "armor",
+  "yellow": "hint",
+  "first": "armor",
+  "fire": "risky",
+  "lift": "hint",
+  "fall": "hint",
+  "lock": "risky",
+  "noise": "armor",
+  "mach": "risky",
+  "teach": "hint",
+  "exit": "armor",
+  "gas": "risky",
+  "chem": "hint",
+  "mask": "armor",
+  "heat": "armor",
+  "elec": "risky",
+  "risk": "hint"
+ },
+ "act": {
+  "red": "guard",
+  "blue": "heal",
+  "yellow": "veil",
+  "first": "heal",
+  "fire": "retry",
+  "lift": "swap",
+  "fall": "retry",
+  "lock": "guard",
+  "noise": "veil",
+  "mach": "cut",
+  "teach": "veil",
+  "exit": "swap",
+  "gas": "cut",
+  "chem": "cut",
+  "mask": "guard",
+  "heat": "heal",
+  "elec": "veil",
+  "risk": "retry"
+ },
+ "field": {
+  "red": [
+   "e4",
+   "war"
+  ],
+  "blue": [
+   "e3",
+   "law"
+  ],
+  "yellow": [
+   "e1",
+   "folk"
+  ],
+  "first": [
+   "e1",
+   "land"
+  ],
+  "fire": [
+   "e1",
+   "war"
+  ],
+  "lift": [
+   "e1",
+   "art"
+  ],
+  "fall": [
+   "e2",
+   "war"
+  ],
+  "lock": [
+   "e2",
+   "law"
+  ],
+  "noise": [
+   "e2",
+   "art"
+  ],
+  "mach": [
+   "e3",
+   "art"
+  ],
+  "teach": [
+   "e3",
+   "folk"
+  ],
+  "exit": [
+   "e3",
+   "king"
+  ],
+  "gas": [
+   "e4",
+   "art"
+  ],
+  "chem": [
+   "e4",
+   "law"
+  ],
+  "mask": [
+   "e4",
+   "folk"
+  ],
+  "heat": [
+   "e5",
+   "folk"
+  ],
+  "elec": [
+   "e5",
+   "war"
+  ],
+  "risk": [
+   "e6",
+   "land"
+  ]
+ },
+ "star": {
+  "one": 0.6,
+  "two": 0.7,
+  "three": 0.8,
+  "pass": 15
+ },
+ "gauge": 6,
+ "pairs": [
+  [
+   "red",
+   "blue"
+  ],
+  [
+   "blue",
+   "yellow"
+  ],
+  [
+   "red",
+   "yellow"
+  ],
+  [
+   "fire",
+   "heat"
+  ],
+  [
+   "first",
+   "exit"
+  ],
+  [
+   "lift",
+   "fall"
+  ],
+  [
+   "lock",
+   "elec"
+  ],
+  [
+   "gas",
+   "mask"
+  ],
+  [
+   "noise",
+   "teach"
+  ],
+  [
+   "mach",
+   "lock"
+  ],
+  [
+   "chem",
+   "gas"
+  ],
+  [
+   "risk",
+   "teach"
+  ],
+  [
+   "first",
+   "heat"
+  ],
+  [
+   "fire",
+   "chem"
+  ],
+  [
+   "elec",
+   "lift"
+  ],
+  [
+   "fall",
+   "risk"
+  ]
+ ],
+ "q": 2
+}

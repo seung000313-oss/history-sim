@@ -1,0 +1,29 @@
+// 등각으로 그린 시대 지도와 유산 그림. SVG를 작은 캔버스에 옮겨 인물 그림과 같은 픽셀로 보이게 한다
+import { src, baseOf } from './art.js';
+const art = new Map(), done = new Map();
+export const pixel = (key, svg, w, h, cls) => { art.set(key, svg); return `<canvas class="${cls}" data-art="${key}" width="${w}" height="${h}" aria-hidden="true"></canvas>`; };
+export function paint(root) { // 화면에 붙은 뒤 한 번 부른다
+  for (const c of root.querySelectorAll('[data-art]')) { const svg = art.get(c.dataset.art).replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width="${c.width}" height="${c.height}"`), put = (im) => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); c.dataset.ok = 1; };
+    const old = done.get(svg); if (old) { put(old); continue; } const im = new Image(); im.onload = () => { done.set(svg, im); if (done.size > 24) done.delete(done.keys().next().value); put(im); }; im.onerror = () => { c.outerHTML = art.get(c.dataset.art).replace('<svg', `<svg class="${c.className}"`); }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
+}
+const U = 7, V = 4.1;
+export const pt = (x, y, z = 0) => [Math.round(((x - y) * U) * 10) / 10, Math.round(((x + y) * V - z * U) * 10) / 10], poly = (p, f, o = '') => `<polygon points="${p.map((q) => q.join(',')).join(' ')}" fill="${f}" ${o}/>`;
+export const mixc = (c, t, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + t * k).toString(16).padStart(2, '0')).join('');
+export const lit = (c, k = 0.35) => mixc(c, 255, k), dim = (c, k = 0.28) => mixc(c, 20, k);
+export function box(x, y, z, w, d, h, c, win = 0) { // 윗면, 왼쪽 면, 오른쪽 면
+  const s = `stroke="${dim(c, 0.5)}" stroke-width="1.2" stroke-linejoin="round"`; let o = poly([pt(x, y + d, z), pt(x + w, y + d, z), pt(x + w, y + d, z + h), pt(x, y + d, z + h)], c, s) + poly([pt(x + w, y, z), pt(x + w, y + d, z), pt(x + w, y + d, z + h), pt(x + w, y, z + h)], dim(c), s) + poly([pt(x, y, z + h), pt(x + w, y, z + h), pt(x + w, y + d, z + h), pt(x, y + d, z + h)], lit(c), s);
+  for (let i = 0; i < win; i++) { const a = z + (i + 0.35) * h / win, b = a + h / win * 0.42; for (let k = 0; k < Math.floor(w / 1.3); k++) { const m = x + 0.4 + k * 1.3; o += poly([pt(m, y + d, a), pt(m + 0.8, y + d, a), pt(m + 0.8, y + d, b), pt(m, y + d, b)], '#dff3f7', 'class="win"'); } for (let k = 0; k < Math.floor(d / 1.3); k++) { const m = y + 0.4 + k * 1.3; o += poly([pt(x + w, m, a), pt(x + w, m + 0.8, a), pt(x + w, m + 0.8, b), pt(x + w, m, b)], '#a9cdd8', 'class="win"'); } }
+  return o;
+}
+export function tank(x, y, r, h, c) { const [cx, cy] = pt(x, y), rx = r * U * 1.35, ry = r * V * 1.35, H = h * U; return `<path d="M${cx - rx} ${cy}v${-H}h${rx * 2}v${H}a${rx} ${ry} 0 0 1 ${-rx * 2} 0z" fill="${c}" stroke="${dim(c, 0.5)}" stroke-width="1.2"/><path d="M${cx + rx * 0.35} ${cy + ry * 0.93}v${-H}h${rx * 0.65}v${H}q0 ${ry * 0.7} ${-rx * 0.65} ${ry * 0.93}z" fill="${dim(c)}" opacity=".7"/><ellipse cx="${cx}" cy="${cy - H}" rx="${rx}" ry="${ry}" fill="${lit(c)}" stroke="${dim(c, 0.5)}" stroke-width="1.2"/>`; }
+export const bar = (a, b, c, w = 1) => `<path d="M${pt(...a).join(' ')}L${pt(...b).join(' ')}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+export const lattice = (x, y, h, c) => { let o = bar([x, y, 0], [x, y, h], c, 1.6) + bar([x + 0.8, y, 0], [x + 0.8, y, h], c, 1.6); for (let i = 0; i < h; i++) o += bar([x, y, i], [x + 0.8, y, i + 1], c, 0.8); return o; };
+export const LOT = box(3, 3, 0, 4, 4, 0.5, '#a8b2ad') + [[1, 9], [4, 9], [7, 9]].map(([x, y]) => bar([x, y, 0], [x, y, 1.6], '#c98a54', 1.6)).join('') + bar([1, 9, 1.2], [9, 9, 1.2], '#c98a54', 1.6);
+const STAR = 'M0 -5.500L1.600 -1.800 5.500 -1.500 2.500 1.100 3.400 5 0 2.900 -3.400 5 -2.500 1.100 -5.500 -1.500 -1.600 -1.800z';
+export function mapOf(st, layers, plots, team, { k = 1, dx = 0, dy = 0, night = false } = {}) { // 땅과 건물은 픽셀 그림, 이름표와 인물은 그 위에 얹는다
+  const P = [pt(0, 0), pt(10, 0), pt(10, 10), pt(0, 10)], T = (p) => { const [x, y] = pt(p.x, p.y, p.z); return `translate(${x} ${y})`; }, view = `transform="translate(${dx} ${dy}) scale(${k})"`;
+  const art = layers.map((p) => (typeof p === 'string' ? p : `<g transform="${T(p)}">${p.wet ? '' : poly(P, p.n ? night ? dim(p.c, 0.5) : lit(p.c, 0.72) : night ? '#5a6488' : '#b9c6bf')}${p.n ? p.draw(p.n, p.c) : LOT}</g>`)).join('');
+  const tags = plots.map((p) => { const [x, y] = pt(5, 9.6); return `<g class="plot${p.here ? ' here' : ''}${p.open ? '' : ' shut'}" data-go="sub:${p.id}" role="button" tabindex="0" aria-label="${p.id} ${p.name}, ${p.open ? (p.star === undefined ? '새 구역' : `별 ${p.star}개`) : '잠김'}" transform="${T(p)}">${poly(P, 'transparent', 'class="floor"')}<g class="tag" transform="translate(${x} ${y}) scale(${1 / k})"><rect x="-23" y="-14" width="46" height="29"/><text y="1" text-anchor="middle">${p.id}</text>${p.open ? [-1, 0, 1].map((i) => `<path d="${STAR}" transform="translate(${i * 12} 8.500) scale(.86)" class="${i + 1 < (p.star ?? 0) ? 'on' : ''}"/>`).join('') : '<path d="M-3.500 5v-1.500a3.500 3.500 0 0 1 7 0V5h1.500v6h-10V5z" class="lk"/>'}</g></g>`; }).join('');
+  const folk = team.map(([who, id, on]) => { const p = plots.find((v) => v.id === id); if (!p) return ''; const [x, y] = pt(p.x + 8.6, p.y + 7.4, p.z), h = (on ? 50 : 40) / k, b = baseOf(who), w = h * b[2] / b[3]; return `<g class="walker${on ? ' on' : ''}"><ellipse cx="${x}" cy="${y}" rx="${h * 0.24}" ry="${h * 0.09}" fill="#1b1a3a" opacity=".35"/><image href="${src(who)}" x="${x - w * (253 - b[0]) / b[2]}" y="${y - h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax"/></g>`; }).join('');
+  return `<div class="mapw">${pixel('map' + st.id, `<svg viewBox="-252 -82 504 384"><g ${view}>${art}</g></svg>`, 378, 288, 'map px')}<svg class="over" viewBox="-252 -82 504 384" role="group" aria-label="${st.name} 지도"><g ${view}>${tags}${folk}</g></svg></div>`;
+}

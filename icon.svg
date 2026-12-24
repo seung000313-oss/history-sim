@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>한국사 복구반</title>
+  <rect width="128" height="128" rx="29" fill="#1b1a3a"/>
+  <path fill="#fff" d="M60 18h8v10h-8z"/><path fill="#fff" d="M52 28h24v6h-24z"/><path fill="#fff" d="M44 34h40v6h-40z"/><path fill="#fff" d="M52 40h24v12h-24z"/><path fill="#fff" d="M36 52h56v6h-56z"/><path fill="#fff" d="M28 58h72v6h-72z"/><path fill="#fff" d="M44 64h40v14h-40z"/><path fill="#fff" d="M28 78h72v6h-72z"/><path fill="#fff" d="M20 84h88v6h-88z"/><path fill="#fff" d="M36 90h56v14h-56z"/><path fill="#fff" d="M20 104h88v6h-88z"/><path fill="#0b46d8" d="M58 92h12v12h-12z"/>
+</svg>
