@@ -50,7 +50,7 @@ export function clear(root, { D, u, ev, bond, bonds, onList, onNext, onAgain, on
   $('[data-k=next]', root).focus({ preventScroll: true });
 }
 export function join(root, { D, who, onNext, sfx }) { // 새 동료 합류
-  const p = D.cast[who]; top('<h1>새 동료</h1>'); root.innerHTML = `<section class="clear join" style="--z:${p.tint};--c:${p.color}"><div class="band" aria-hidden="true"></div><div class="actor">${portrait(who, { mood: 3, name: p.name })}</div><header><p>${p.job}</p><h2>${p.name}</h2><p class="tl2">${p.from}</p></header><div class="talkbox"><b>${p.name}</b><p id="line"></p><small>${ACT[D.B.act[who]][0]}: ${ACT[D.B.act[who]][1]}</small><div class="acts"><button class="btn pri" data-k="next">계속</button></div></div></section>`;
+  const p = D.cast[who], mood = D.B.story.flatMap((x) => x.l).filter(([w]) => w === who)[0]?.[2] ?? 3; top('<h1>새 동료</h1>'); root.innerHTML = `<section class="clear join" style="--z:${p.tint};--c:${p.color}"><div class="band" aria-hidden="true"></div><div class="actor">${portrait(who, { mood, name: p.name })}</div><header><p>${p.job}</p><h2>${p.name}</h2><p class="tl2">${p.from}</p></header><div class="talkbox"><b>${p.name}</b><p id="line"></p><small>${ACT[D.B.act[who]][0]}: ${ACT[D.B.act[who]][1]}</small><div class="acts"><button class="btn pri" data-k="next">계속</button></div></div></section>`;
   const end = type(root, '#line', p.join); sfx('win'); live(`${p.name} 합류. ${p.join}`); $('.clear', root).addEventListener('click', (e) => (e.target.closest('[data-k]') ? onNext() : end())); $('[data-k]', root).focus({ preventScroll: true });
 }
 export function rules(D, S) {
