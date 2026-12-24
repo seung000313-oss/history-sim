@@ -2,10 +2,10 @@
 import { $, $$, esc, icon, el, loop, live, top, PACE } from './ui.js';
 import { VIEW, setLand } from './games3.js';
 import { hintOf, cutOf, others } from '../core/games.js';
-import { portrait, eraNow } from './art.js';
+import { portrait, lift, chibi, eraNow } from './art.js';
 import { model } from './book.js';
 import { pixel, paint } from './scene.js';
-import { siteArt } from './sites.js';
+import { back, PLACE, NIGHT } from './backs.js';
 import { ACT } from './stageui.js';
 import { ready, fields } from '../core/run.js';
 import { sfx } from './audio.js';
@@ -31,19 +31,24 @@ export function cutin(root, { who, text, cast, sec = 1 }) { // 기술과 협동�
   return new Promise((ok) => { let t = sec, off = loop((dt) => { t -= dt; if (t <= 0 || !d.isConnected) go(); }); const go = () => { off(); d.remove(); ok(); }; d.addEventListener('click', go); });
 }
 const kit = (s, B, bank, cast) => (s.team ? `<div class="kit">${s.team.map((m) => `<button data-skill="${m}" class="${fields(bank, B, s).includes(m) ? 'mine' : ''}" style="${tint(cast, m)}"${ready(bank, B, s, m) ? '' : ' disabled'} aria-label="${cast[m].name} ${ACT[B.act[m]].join(': ')}">${portrait(m, { face: true })}<span>${ACT[B.act[m]][0]}</span></button>`).join('')}${s.team.length > 1 ? `<button class="co" data-co style="--g:${s.gauge / B.gauge * 100}%"${s.gauge >= B.gauge ? '' : ' disabled'}>협동 ${s.gauge}/${B.gauge}</button>` : ''}</div>` : '');
-const SKY = ['#dbe3df', '#cfe3ef', '#f1e2cb', '#cfe5e0', '#f0d8cb', '#c9cfe6', '#d6e2f7'];
+export const word = (cast, who, era, kind, n) => { const p = cast[who], l = [p.era[(era || 6) - 1][kind], ...p[['hi', 'good', 'bad'][kind]]]; return l[Math.abs(n) % l.length]; }; // 시작, 맞음, 틀림. 그 시대의 말투와 평소 말투를 번갈아 쓴다
 export function start(root, { x, s, B, bank, cast, calm = false, onDone, onHint, onSkill, draft = [], onDraft = () => {} }) {
-  stop(); const born = performance.now(), offs = [], subs = [], keys = [], q = bank.byId.get(x.id), lead = s.team?.[0] ?? s.mate, P = (m) => portrait(lead, { mood: m, name: cast[lead].name, face: true }), [z, i] = q.z.split('-').map(Number), st = B.stages[z - 1];
+  stop(); const born = performance.now(), offs = [], subs = [], keys = [], q = bank.byId.get(x.id), lead = s.team?.[0] ?? s.mate, P = (m) => portrait(lead, { mood: m, name: cast[lead].name, face: true }), [z, i] = q.z.split('-').map(Number), era = x.era ?? (eraNow() || z);
   const says = (v) => [v.hinted || v.fx?.veil ? hintOf(bank, x) : '', v.fx?.cut ? cutOf(bank, x) : '', [v.fx?.guard && '방호 중', v.fx?.retry && '재도전 준비'].filter(Boolean).join(', ')].filter(Boolean).join('\n'), tipOff = (v) => !v.hints || v.hinted || v.fx?.veil;
-  top(hud(s, B)); root.innerHTML = `<section class="play mini" data-game="${x.game}"><div class="ask"><div class="mug" style="${tint(cast, lead)}">${P('calm')}</div><div class="paper"><p class="gname">${icon(x.game)}${GAME[x.game][0]}${s.node?.kind === 'risk' ? '<em class="hard">고난도</em>' : s.node?.kind === 'boss' ? '<em>마무리</em>' : ''}<button class="btn sm tip" data-act="hint"${tipOff(s) ? ' disabled' : ''}>${icon('bulb')}<span>귀띔 ${s.hints}</span></button></p><h1>${esc(x.ask)}</h1>${x.lines ? `<ul class="clue3">${x.lines.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}<p class="hinted" hidden></p></div>${kit(s, B, bank, cast)}</div><div class="time"><i></i></div><div class="field" style="--sky:${SKY[eraNow() || z]}"><div class="scene3">${pixel(`bg${q.z}`, siteArt(st, Math.min(i - 1, st.subs.length - 1), 3), 252, 276, 'px')}</div><div class="stage"></div></div></section>`; paint(root);
-  const bar = $('.time i', root), stage = $('.stage', root), mug = $('.mug', root); let mood = 'calm', finished = false, halt = false;
+  top(hud(s, B)); root.innerHTML = `<section class="play mini" data-game="${x.game}"><div class="ask"><div class="mug" style="${tint(cast, lead)}">${P('calm')}</div><div class="paper"><p class="gname">${icon(x.game)}${GAME[x.game][0]}${s.node?.kind === 'risk' ? '<em class="hard">고난도</em>' : s.node?.kind === 'boss' ? '<em>마무리</em>' : ''}<button class="btn sm tip" data-act="hint"${tipOff(s) ? ' disabled' : ''}>${icon('bulb')}<span>귀띔 ${s.hints}</span></button></p><h1>${esc(x.ask)}</h1>${x.lines ? `<ul class="clue3">${x.lines.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}<p class="hinted" hidden></p></div>${kit(s, B, bank, cast)}</div><div class="time"><i></i></div><div class="field" data-era="${era}"><div class="scene3">${pixel(`bg${era}`, back(era, PLACE[x.game] ?? 'hall', { old: era === 1 && z === 1 && i < 3, night: NIGHT.includes(x.game) }), 360, 240, 'px')}</div><div class="stage"></div></div></section>`; paint(root);
+  const bar = $('.time i', root), stage = $('.stage', root), mug = $('.mug', root); let mood = 'calm', finished = false, halt = false, said = 0, quip = null;
   const c = {
     q, bank, mate: s.mate, cast, calm, dead: false, sfx, read: 1.5 + (x.ask.length + (x.lines ?? []).join('').length) / 14, draft, keep: (a) => { if (!c.dead) onDraft(a.map(String)); },
     loop(fn) { const off = loop((dt) => { if (!c.dead && !halt) fn(dt); }); offs.push(off); return off; },
     after(sec, fn) { let t = sec; const off = loop((dt) => { t -= dt; if (t <= 0) { off(); if (!c.dead) fn(); } }); offs.push(off); return off; },
     wait: (sec) => new Promise((ok) => c.after(sec, ok)),
     bar(sec, fn) { let left = sec; if (calm) { bar.style.transform = 'none'; return { stop() {} }; } const off = loop((dt) => { if (halt) return; left -= dt; bar.style.transform = `scaleX(${Math.max(0, left / sec)})`; bar.classList.toggle('low', left < sec * 0.25); if (left <= 0) { off(); if (!c.dead) fn(); } }); offs.push(off); return { stop: off }; },
-    face(m) { if (m !== mood) { mood = m; mug.innerHTML = P(m); } }, key: (fn) => keys.push(fn), resize: (fn) => subs.push(fn),
+    face(m) { if (m !== mood) { mood = m; mug.innerHTML = P(m); } if (m === 'happy' || m === 'hurt') { c.say(word(cast, s.mate, era, m === 'happy' ? 1 : 2, s.log.length + said++)); if (m === 'happy') c.cheer(); } },
+    era, say(t) { // 인물 곁에 뜨는 말풍선. 누르는 것을 막지 않는다
+      quip?.remove(); const d = el(`<p class="quip" aria-hidden="true">${esc(t)}</p>`), free = ['dig', 'stone', 'patrol', 'map'].includes(x.game) || (stage.clientHeight < 420 && ['climb', 'arrow', 'gate'].includes(x.game)) || !stage.querySelector('.hero,.me,.walk6,.rider,.opmate'), ask = $('.ask', root), F = free ? ask : $('.field', root); /* 놀이판에 빈자리가 없으면 문제 쪽 얼굴 곁에서 말한다 */ F.append(d); d.classList.toggle('mugq', free); if (free) { quip = d; c.after(1.9, () => d.remove()); return; } quip = d; let left = 1.9; const put = () => { const f = F.getBoundingClientRect(), a = [...stage.querySelectorAll('.hero,.me,.walk6,.rider,.opmate')].find((e) => e.offsetWidth)?.getBoundingClientRect(); let l = 8, t2 = 8; d.classList.toggle('up', !a); if (a) { l = a.left + a.width / 2 - f.left - d.offsetWidth / 2; t2 = a.top - f.top - d.offsetHeight - 12; const side = t2 < 2 || ['catch', 'belt', 'fire'].includes(x.game); /* 머리 위로 글이 지나가는 놀이에서는 몸 옆에 띄운다 */ d.classList.toggle('side', side); if (side) { const r = a.right - f.left + 10, L = a.left - f.left - 14, R = f.width - r - 4; d.style.maxWidth = Math.max(112, L, R) + 'px'; l = R >= L ? r : L - d.offsetWidth + 4; t2 = a.top - f.top + (t2 < 2 ? 6 : a.height - d.offsetHeight); } } d.style.transform = `translate(${Math.round(Math.max(4, Math.min(f.width - d.offsetWidth - 4, l)))}px,${Math.round(Math.max(4, Math.min(f.height - d.offsetHeight - 4, t2)))}px)`; }; put();
+      const off = loop((dt) => { left -= dt; if (left <= 0 || !d.isConnected) { off(); d.remove(); } else if (!c.dead) put(); }); offs.push(off);
+    },
+    cheer() { for (const e of stage.querySelectorAll('.hero:not([data-keep]),.rider .chibi-box,.opmate:not([data-keep])')) { e.innerHTML = lift(s.mate); c.after(0.8, () => { if (e.isConnected) e.innerHTML = chibi(s.mate); }); } }, key: (fn) => keys.push(fn), resize: (fn) => subs.push(fn),
     done(a) { if (finished || c.dead) return; finished = true; stop(); onDone(a); },
     kill() { c.dead = true; offs.forEach((f) => f()); removeEventListener('keydown', onKey); ro.disconnect(); },
   };
@@ -56,7 +61,7 @@ export function start(root, { x, s, B, bank, cast, calm = false, onDone, onHint,
     const b = e.target.closest('[data-skill],[data-co]'); if (!b || b.disabled || halt || finished || c.dead) return; const r = onSkill(b.dataset.skill ?? null); if (!r) return; halt = true;
     await cutin(root, { who: r.who, text: r.text, cast, sec: r.who.length > 1 ? 1.4 : 0.8 }); halt = false; if (c.dead) return; if (r.redraw) return r.redraw(); sync(r.s);
   });
-  VIEW[x.game](stage, x, c);
+  VIEW[x.game](stage, x, c); if (!['stone', 'patrol', 'map'].includes(x.game) && $('.hero,.rider,.opmate', stage)) c.after(0.2, () => { if (!said) c.say(word(cast, s.mate, era, 0, s.log.length)); });
 }
 export function brief(root, game, onGo) { // 처음 하는 놀이는 방법부터 보여 준다
   const d = el(`<div class="cover"><div class="card brief" role="dialog" aria-modal="true" aria-label="${GAME[game][0]}"><div class="big">${icon(game)}</div><h2>${GAME[game][0]}</h2><p>${GAME[game][1]}</p><button class="btn pri" data-k="go">시작</button></div></div>`); root.append(d); const b = $('button', d); b.focus({ preventScroll: true }); b.addEventListener('click', () => { d.remove(); onGo(); }, { once: true });
@@ -64,6 +69,6 @@ export function brief(root, game, onGo) { // 처음 하는 놀이는 방법부�
 export const with3 = (bank, x) => { const l = others(bank, x); return l.length ? `<div class="with3"><h3>함께 나온 항목</h3><ul>${l.map(({ q, t }) => `<li><b>${esc(q.n)}</b>${q.t ? `<small>${esc(q.t)}</small>` : ''}<span>${esc(t)}</span></li>`).join('')}</ul></div>` : ''; };
 export function verdict(root, { r, x, s, cast, B, bank, onNext, train }) { // 판정. 항목을 요약하고, 함께 나온 말이 누구의 이야기인지 알려 준다
   const q = bank.byId.get(x.id), mine = s.team ? fields(bank, B, { ...s, q: { id: x.id } })[0] : null, id = s.team ? (r.ok ? mine ?? s.team[0] : s.team[s.log.length % s.team.length]) : s.mate, c = cast[id], pct = Math.round(r.score * 100);
-  const d = el(`<div class="cover low" role="dialog" aria-modal="true" aria-labelledby="vt"><div class="card verdict ${r.ok ? 'ok' : 'no'}"><header><span class="seal">${icon(r.ok ? 'ok' : 'no')}</span><h2 id="vt">${pct}점</h2><span class="fx">${train ? '연습' : r.ok ? '통과' : r.hurt ? `체력 -${r.hurt}` : '실패'}</span></header><div class="tell"><div class="mug" style="${tint(cast, id)}">${portrait(id, { mood: r.ok ? 'happy' : 'hurt', name: c.name, face: true })}</div><p class="bub"><b>${c.name}</b>${esc(c[r.ok ? 'good' : 'bad'][s.log.length % 3])}</p></div><div class="memo3"><h3>${esc(q.n)}${q.t ? `<small>${esc(q.t)}</small>` : ''}</h3>${model(q, bank)}${with3(bank, x)}</div><footer><button class="btn pri" data-act="next">${train ? '한 판 더' : '계속'}</button></footer></div></div>`);
+  const d = el(`<div class="cover low" role="dialog" aria-modal="true" aria-labelledby="vt"><div class="card verdict ${r.ok ? 'ok' : 'no'}"><header><span class="seal">${icon(r.ok ? 'ok' : 'no')}</span><h2 id="vt">${pct}점</h2><span class="fx">${train ? '연습' : r.ok ? '통과' : r.hurt ? `체력 -${r.hurt}` : '실패'}</span></header><div class="tell"><div class="mug" style="${tint(cast, id)}">${portrait(id, { mood: r.ok ? 'happy' : 'hurt', name: c.name, face: true })}</div><p class="bub"><b>${c.name}</b>${esc(word(cast, id, eraNow() || Number(q.z[0]), r.ok ? 1 : 2, s.log.length + 2))}</p></div><div class="memo3"><h3>${esc(q.n)}${q.t ? `<small>${esc(q.t)}</small>` : ''}</h3>${model(q, bank)}${with3(bank, x)}</div><footer><button class="btn pri" data-act="next">${train ? '한 판 더' : '계속'}</button></footer></div></div>`);
   $$('.cover', root).forEach((e) => e.remove()); root.append(d); const b = $('[data-act=next]', d); b.focus({ preventScroll: true }); b.addEventListener('click', () => { d.remove(); onNext(); }, { once: true }); live(`${r.ok ? '통과' : '실패'} ${pct}점`);
 }
