@@ -1,6 +1,6 @@
 // 몸을 움직이는 놀이. host에 그리고 c.done(답)을 한 번 부른다. 화면의 인물은 그 시대의 복장을 입고 직접 움직인다
 import { $, $$, esc, icon, anim } from './ui.js';
-import { chibi, dress, lift } from './art.js';
+import { chibi, dress, lift, stepChibi } from './art.js';
 export const VIEW = {};
 const pct = (v) => v + '%';
 const ready = (host, fn) => { const b = document.createElement('button'); b.className = 'btn skip'; b.textContent = '다 읽었습니다'; b.addEventListener('click', fn); host.firstElementChild.append(b); return b; }; // 읽는 시간을 건너뛴다
@@ -31,7 +31,7 @@ VIEW.climb = (host, x, c) => { // 돌을 밟고 한 층씩 오른다. 밟은 돌
   };
   const pick = async (k) => {
     if (busy) return; busy = true; timer.stop(); picks[i] = k; const s = x.steps[i], good = !!s.opts[k]?.ok, b = $$('.plank', host), to = b[k] ?? null; b.forEach((e) => { e.disabled = true; });
-    if (to) { c.sfx('hop'); const [dx, dy] = put(at + 1, (planks.offsetLeft + to.offsetLeft + to.offsetWidth / 2) * 100 / world.clientWidth); await anim(hero, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx}px,${dy}px) scale(1.1,.84)`, offset: 0.2 }, { transform: `translate(${dx * 0.4}px,-46px) scale(.96,1.06)`, offset: 0.66 }, { transform: 'none' }], 460, { fill: 'none', easing: 'cubic-bezier(.3,.7,.5,1)' }); if (c.dead) return; }
+    if (to) { c.sfx('hop'); const [dx, dy] = put(at + 1, (planks.offsetLeft + to.offsetLeft + to.offsetWidth / 2) * 100 / world.clientWidth); await anim(hero, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx}px,${dy}px) scale(1.06,.92)`, offset: .16, easing: 'ease-out' }, { transform: `translate(${dx * .42}px,${dy * .32 - 34}px) scale(.98,1.035)`, offset: .54, easing: 'ease-in' }, { transform: 'scale(1.045,.94)', offset: .85, easing: 'ease-out' }, { transform: 'none' }], 460, { fill: 'none', easing: 'linear' }); if (c.dead) return; }
     floors[i].className = good ? 'ok' : 'no'; c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt');
     if (good) { // 밟은 돌은 벽에 남고, 화면이 한 층 올라간다
       to.classList.add('ok'); const e = document.createElement('div'); e.className = 'plank ok ledge'; e.innerHTML = to.innerHTML; e.x9 = parseFloat(hero.style.left); e.style.cssText = `--L:${++at};left:${planks.offsetLeft + to.offsetLeft}px;width:${to.offsetWidth}px;height:${to.offsetHeight}px`; e.style.left = (planks.offsetLeft + to.offsetLeft) * 100 / world.clientWidth + '%'; e.style.width = to.offsetWidth * 100 / world.clientWidth + '%'; hero.before(e); ledge.push(e); to.style.visibility = 'hidden';
@@ -56,7 +56,7 @@ VIEW.crane = (host, x, c) => { // 좌우로 오가는 훅을 때맞춰 내린다
     if (busy) return; busy = true; const u = place(), k = box.findIndex((_, i) => Math.abs(u - slot(i)) < 42 / n), deep = Math.max(60, (box[0].getBoundingClientRect().top - tr.getBoundingClientRect().top) - 22); c.sfx('tick');
     await anim(rope, [{ height: '26px' }, { height: '18px', offset: 0.2 }, { height: deep + 'px' }], 460, { easing: 'ease-in' }); if (c.dead) return;
     if (k < 0) { c.sfx('miss'); await anim(rope, [{ height: deep + 'px' }, { height: '26px' }], 300); if (!c.dead) busy = false; return; }
-    timer.stop(); c.sfx('thud'); burst(G, mid(box[k], G), DUST, 8, 46); anim($('.opmate', host), [{ transform: 'none' }, { transform: 'translateY(8px)' }, { transform: 'none' }], 500, { fill: 'none' }); const good = x.opts[k].ok, up = -deep * 0.72; c.face(good ? 'happy' : 'hurt');
+    timer.stop(); c.sfx('thud'); burst(G, mid(box[k], G), DUST, 8, 46); const good = x.opts[k].ok, up = -deep * 0.72; c.face(good ? 'happy' : 'hurt');
     anim(rope, [{ height: deep + 'px' }, { height: deep * 0.28 + 'px' }], 620); box[k].classList.add(good ? 'ok' : 'no');
     await anim(box[k], [{ transform: 'none' }, { transform: `translateY(${up}px)` }], 620); if (c.dead) return; c.sfx(good ? 'good' : 'bad');
     if (!good) { anim(box[k], [{ transform: `translateY(${up}px)` }, { transform: 'translateY(10px) rotate(7deg)' }], 340, { easing: 'ease-in' }).then(() => { if (!c.dead) { c.sfx('crack'); burst(G, mid(box[k], G), STONE, 14); } }); box[x.opts.findIndex((o) => o.ok)].classList.add('ok'); }
@@ -98,7 +98,7 @@ VIEW.catch = (host, x, c) => { // 머리 위로 든 광주리로 맞는 기와�
   const end = async () => { if (over) return; over = true; await c.wait(0.9); c.done([...got]); };
   const mark = (i, hit) => { // 닿았거나 땅에 떨어진 순간 한 번만 부른다
     const o = x.items[i], e = T[i], good = hit === o.ok; done[i] = true; dim9[i].remove(); if (hit) got.add(i); e.classList.add(good ? 'ok' : 'no', hit ? 'hit' : 'fall'); const p = mid(e, G);
-    if (hit) { c.sfx(good ? 'good' : 'crack'); burst(G, [at * G.clientWidth, rim], good ? ['#ffd400', '#fff', '#7ea2ff'] : ROOF, good ? 8 : 14); heap.insertAdjacentHTML('beforeend', `<li class="${good ? 'ok' : 'no'}"></li>`); anim(hero, good ? [{ transform: 'none' }, { transform: 'translateY(7px)' }, { transform: 'none' }] : [{ transform: 'rotate(-8deg)' }, { transform: 'rotate(7deg)' }, { transform: 'none' }], 260, { fill: 'none' }); anim(e, [{ transform: e.style.transform, opacity: 1 }, { transform: e.style.transform, opacity: 1, offset: 0.5 }, { transform: `${e.style.transform} translateY(26px) scale(.5)`, opacity: 0 }], 700); } else { c.sfx(good ? 'tick' : 'bad'); burst(G, [p[0], land], ROOF, 14); anim(e, [{ opacity: 1 }, { opacity: 0 }], good ? 120 : 600); }
+    if (hit) { c.sfx(good ? 'good' : 'crack'); burst(G, [at * G.clientWidth, rim], good ? ['#ffd400', '#fff', '#7ea2ff'] : ROOF, good ? 8 : 14); heap.insertAdjacentHTML('beforeend', `<li class="${good ? 'ok' : 'no'}"></li>`); anim(e, [{ transform: e.style.transform, opacity: 1 }, { transform: e.style.transform, opacity: 1, offset: 0.5 }, { transform: `${e.style.transform} translateY(26px) scale(.5)`, opacity: 0 }], 700); } else { c.sfx(good ? 'tick' : 'bad'); burst(G, [p[0], land], ROOF, 14); anim(e, [{ opacity: 1 }, { opacity: 0 }], good ? 120 : 600); }
     if (hit || !good) c.face(good ? 'happy' : 'hurt'); if (done.every(Boolean)) end();
   };
   c.loop((dt) => {
@@ -144,7 +144,7 @@ VIEW.patrol = (host, x, c) => { // 지도를 걸어 다니며 맞는 서류를 �
   const cx = (i) => { const u = (t * 0.17 + i * 0.5) % 2; return (u < 1 ? u : 2 - u) * (W - 1); };
   const night = $('.night', host), glow = () => { night.style.setProperty('--x', (me.x + 0.5) * 12.5 + '%'); night.style.setProperty('--y', (me.y + 0.5) * 12.5 + '%'); }; glow();
   const put = () => { man.style.left = me.x * 100 / W + '%'; man.style.top = me.y * 100 / H + '%'; host.dataset.me = me.x + ',' + me.y; glow(); const i = x.items.findIndex((o) => o.x === me.x && o.y === me.y); if (i >= 0) { got.has(i) ? got.delete(i) : got.add(i); const on = got.has(i); li[i].classList.toggle('on', on); doc[i].classList.toggle('on', on); c.sfx(on ? 'tap' : 'tick'); } };
-  const move = (dx, dy) => { const nx = me.x + dx, ny = me.y + dy; if (over || nx < 0 || ny < 0 || nx >= W || ny >= H) return false; me.x = nx; me.y = ny; man.classList.toggle('flip', dx < 0); put(); return true; };
+  const move = (dx, dy) => { const nx = me.x + dx, ny = me.y + dy; if (over || nx < 0 || ny < 0 || nx >= W || ny >= H) return false; me.x = nx; me.y = ny; if (dx) man.classList.toggle('flip', dx < 0); put(); stepChibi(man.firstElementChild, 130, true); return true; };
   c.loop((dt) => { if (over) return; t += dt; safe -= dt; carts.forEach((k, i) => { const far = me.x - cx(i), risk = x.carts[i] === me.y && Math.abs(far) < 3 && ((t * 0.17 + i * 0.5) % 2 < 1 ? far > 0 : far < 0); if (risk !== k.classList.contains('warn9')) { k.classList.toggle('warn9', risk); if (risk) c.sfx('low'); } /* 같은 줄에서 다가오면 미리 알린다 */ k.style.left = cx(i) * 100 / W + '%'; if (safe <= 0 && x.carts[i] === me.y && Math.abs(cx(i) - me.x) < 0.7) { safe = 1.2; path = []; burst(yard, mid(man, yard), DUST, 10, 36); me.x = 0; me.y = H - 1; c.sfx('bad'); c.face('hurt'); man.classList.add('bump'); c.after(0.4, () => man.classList.remove('bump')); man.style.left = '0%'; man.style.top = (H - 1) * 100 / H + '%'; glow(); host.dataset.me = '0,7'; } }); step -= dt; if (path.length && step <= 0) { step = 0.13; const [px, py] = path[0]; const dx = Math.sign(px - me.x), dy = Math.sign(py - me.y); if (dx) move(dx, 0); else if (dy) move(0, dy); if (me.x === px && me.y === py) path.shift(); } });
   yard.addEventListener('click', (e) => { const r = yard.getBoundingClientRect(), d = e.target.closest('.doc'), o = d ? x.items[d.dataset.i] : { x: Math.floor((e.clientX - r.left) / r.width * W), y: Math.floor((e.clientY - r.top) / r.height * H) }; if (o.x === me.x && o.y === me.y) return put(); path = route(o); });
   const route = (o) => { // 다른 문서를 밟지 않는 길을 찾는다

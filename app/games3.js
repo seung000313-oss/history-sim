@@ -1,6 +1,6 @@
 // 때와 곳, 짝을 따지는 놀이
 import { $, $$, esc, icon, anim } from './ui.js';
-import { chibi } from './art.js';
+import { chibi, stepChibi } from './art.js';
 import { relic } from './relics.js';
 import { lineOf } from '../core/puzzles.js';
 import { VIEW, shake } from './games2.js';
@@ -19,7 +19,7 @@ VIEW.slot = (host, x, c) => { // 두루마리 연표의 빈칸에 사건을 끼�
 VIEW.map = (host, x, c) => { // 지도 위를 걸어 맞는 고을로 간다
   const P = x.opts.map(({ at: [la, lo] }) => [(lo - land.lon) * land.kx, (land.lat - la) * land.ky]); let sel = -1, busy = false;
   host.innerHTML = `<div class="g-map"><div class="land6"><svg viewBox="0 0 ${land.w} ${land.h}" aria-hidden="true"><path class="sea3" d="${Array.from({ length: 26 }, (_, i) => `M${(i * 97) % (land.w - 20)} ${12 + i * land.h / 26}q5-6 10 0t10 0`).join('')}"/><g class="off"><path d="${land.cn}"/><path d="${land.jp}"/></g><path class="ko" d="${land.ko}"/>${P.map(([a, b], i) => `<g class="pin3" data-k="${i}"><circle class="hit" cx="${a}" cy="${b}" r="30"/><circle cx="${a}" cy="${b}" r="15"/><text x="${a}" y="${b + 7}" text-anchor="middle">${i + 1}</text></g>`).join('')}</svg><div class="walk6" style="left:46%;top:97%">${chibi(c.mate)}</div></div><div class="towns">${x.opts.map((o, i) => `<button data-k="${i}" aria-pressed="false"><b>${i + 1}</b><span>${esc(o.t)}</span></button>`).join('')}<button class="btn pri here3" disabled>고을을 고르십시오</button></div></div>`;
-  const B = $$('.towns [data-k]', host), pins = $$('.pin3', host), btn = $('.here3', host), man = $('.walk6', host), go = (k) => { if (busy) return; sel = k; anim(man.firstElementChild, [0, 1, 2, 3, 4].map((i) => ({ transform: i % 2 ? 'translateY(-8px) rotate(3deg)' : 'none' })), 400, { fill: 'none' }); man.style.left = P[k][0] / land.w * 100 + '%'; man.style.top = P[k][1] / land.h * 100 + '%'; B.forEach((b, i) => b.setAttribute('aria-pressed', i === k)); pins.forEach((p, i) => p.classList.toggle('on', i === k)); btn.disabled = false; btn.textContent = '이곳입니다'; c.sfx('hop'); };
+  const B = $$('.towns [data-k]', host), pins = $$('.pin3', host), btn = $('.here3', host), man = $('.walk6', host), go = (k) => { if (busy) return; sel = k; stepChibi(man.firstElementChild, 400); man.style.left = P[k][0] / land.w * 100 + '%'; man.style.top = P[k][1] / land.h * 100 + '%'; B.forEach((b, i) => b.setAttribute('aria-pressed', i === k)); pins.forEach((p, i) => p.classList.toggle('on', i === k)); btn.disabled = false; btn.textContent = '이곳입니다'; c.sfx('hop'); };
   const end = async () => { if (busy) return; busy = true; timer.stop(); btn.disabled = true; const k = right(x), good = sel === k; if (sel >= 0) { man.insertAdjacentHTML('beforeend', `<i class="flag3 ${good ? 'ok' : 'no'}"></i>`); pop(host, man, good ? GOLD : ['#c9c6bb', '#6c6a63'], 12); } for (const l of [B, pins]) { l[k].classList.add('ok'); if (!good && sel >= 0) l[sel].classList.add('no'); } tell(c, good); await c.wait(1); c.done(sel); }, timer = c.bar(x.sec + c.read, end);
   host.addEventListener('click', (e) => { const k = e.target.closest('[data-k]'); if (k) go(Number(k.dataset.k)); else if (e.target.closest('.here3')) end(); });
 };
