@@ -1,7 +1,7 @@
 // 메뉴 안의 화면: 요약 노트, 오답, 인물, 기록, 설정
 import { esc, icon, stars, top as bar } from './ui.js';
 import { ERAS, owned, spare, hasSuit, suitOpen, nextSub, findSub } from '../core/stage.js';
-import { ACT, FIELD, fieldNames, mateCard, roleTag } from './stageui.js';
+import { FIELD, fieldNames, mateCard, roleTag } from './stageui.js';
 import { dress, portrait } from './art.js';
 import { stars as grade } from '../core/deck.js';
 import { bondLevel } from '../core/bond.js';
@@ -30,9 +30,9 @@ export function wrong(D, S) {
 }
 export function people(D, S) { const mine = owned(D.B, S.star); return `${top(`인물 ${mine.length} / ${Object.keys(D.cast).length}`)}<div class="cast team">${mine.map((k) => mateCard(D, k, `호감도 ${bondLevel(D.B, S.bond[k])}`, false, `data-go="who:${k}"`)).join('')}${D.B.stages.flatMap((st) => st.subs).filter((u) => u.mate && !mine.includes(u.mate)).map((u) => `<div class="pcard shut2"><div class="pt shade">${portrait(u.mate)}</div><b>${u.id}</b><small>처음 통과하면 합류</small></div>`).join('')}</div>`; }
 export function person(D, S, k) {
-  const p = D.cast[k]; if (!p || !owned(D.B, S.star).includes(k)) return people(D, S); const n = bondLevel(D.B, S.bond[k]), next = D.B.bond[n], [act, does] = ACT[D.B.act[k]];
+  const p = D.cast[k]; if (!p || !owned(D.B, S.star).includes(k)) return people(D, S); const n = bondLevel(D.B, S.bond[k]), next = D.B.bond[n], [act, does] = p.act;
   return `${top(p.name)}<div class="who1"><button class="fig" data-poke="${k}" aria-label="말 걸기">${portrait(k, { name: p.name })}</button><div class="info"><p class="job">${roleTag(p)}${p.job} · ${p.from}</p><p id="talk" class="bub">${esc(p.hi[0])}</p><p class="bond"><b>호감도 ${n}</b><i class="meter"><u style="width:${next ? pct(S.bond[k] - D.B.bond[n - 1], next - D.B.bond[n - 1]) : 100}%"></u></i><small>${next ? `${S.bond[k]} / ${next}` : '최고'}</small></p><button class="btn sm" data-go="closet:${k}">${icon('suit')}옷장</button></div></div>
-  <dl class="spec"><div><dt>${p.role}</dt><dd>${p.trait}</dd></div><div><dt>${act}</dt><dd>${does}. 파견마다 한 번, 담당 항목에서는 두 번까지 씁니다. 고려부터 쓸 수 있습니다.</dd></div><div><dt>담당</dt><dd>${esc(fieldNames(D, k).join(', '))}</dd></div></dl>
+  <dl class="spec"><div><dt>${p.role}</dt><dd>${p.trait}. 늘 켜져 있습니다.</dd></div><div><dt>${act}</dt><dd>${does}. 파견마다 한 번, 담당 항목에서는 두 번까지 씁니다. 고려부터 쓸 수 있습니다.</dd></div><div><dt>담당</dt><dd>${esc(fieldNames(D, k).join(', '))}</dd></div></dl>
   <nav class="eps menu">${epRows(D, S, k)}</nav>`;
 }
 export function closet(D, S, v, w) { // 옷장. w는 받기 전에 입혀 보는 옷

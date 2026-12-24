@@ -1,6 +1,6 @@
 import { $, $$, esc, icon, live, top, toast, SEED, loopCount } from './ui.js';
 import { IDS, index, makeRound, grade, fits } from '../core/games.js';
-import { newRun, choose, answer, advance, round, hint, useSkill, coop, faceOf } from '../core/run.js';
+import { newRun, choose, answer, advance, round, hint, useSkill, coop, faceOf, auto, has, restOf } from '../core/run.js';
 import { bondLevel } from '../core/bond.js';
 import { findSub, owned, nextSub, stageOpen, subOpen, settle, pairOf, crewSize, wear, takeSuit, hasSuit } from '../core/stage.js';
 import { empty } from '../core/save.js';
@@ -64,23 +64,23 @@ const eraOf = (s) => (s.sub ? findSub(D.B, s.sub).stage : 0);
 function draw() { // 파견 상태에 맞는 화면 하나를 그린다
   const s = S.run; if (!s) return home(); at = 'run'; setEra(eraOf(s)); toTop();
   if (s.phase === 'route' || s.phase === 'rested') return route(s); if (s.phase === 'end') return finish(s); if (s.phase === 'judged') return step();
-  const x = round(D.bank, s), key = `${s.q.id}:${s.q.seed}`, play = () => P.start(app, { x, s: S.run, B: D.B, bank: D.bank, cast: D.cast, calm: S.set.calm, onDone, draft: S.draft?.k === key ? S.draft.a : [], onDraft(a) { S.draft = a.length ? { k: key, a } : null; keep(); }, onHint() { const n = hint(S.run); if (n === S.run) return null; S.run = n; keep(); return n; }, onSkill: skill }); show(x, play);
+  const x = round(D.bank, s), key = `${s.q.id}:${s.q.seed}`, play = () => P.start(app, { x, s: S.run, B: D.B, bank: D.bank, cast: D.cast, calm: S.set.calm, by: auto(D.B, S.log, S.run), onDone, draft: S.draft?.k === key ? S.draft.a : [], onDraft(a) { S.draft = a.length ? { k: key, a } : null; keep(); }, onHint() { const n = hint(S.run); if (n === S.run) return null; S.run = n; keep(); return n; }, onSkill: skill }); show(x, play);
 }
 function show(x, play) { // 처음 보는 놀이면 방법을 먼저 알린다
   P.stop(); if (S.seen.includes(x.game)) { phase('play'); return play(); } phase('brief'); top(S.run && at === 'run' ? P.hud(S.run, D.B) : '<h1>놀이 연습</h1>'); app.innerHTML = ''; P.brief(app, x.game, () => { S.seen = [...S.seen, x.game]; keep(); phase('play'); play(); });
 }
 function skill(who) { // who가 없으면 협동
   const was = S.run, n = who ? useSkill(D.bank, D.B, S.log, S.tick, was, who) : coop(D.B, was); if (n === was) return null; S.run = n; keep();
-  if (who) return { s: n, who: [who], text: `${D.cast[who].name}: ${U.ACT[D.B.act[who]][0]}`, redraw: n.q.id !== was.q.id ? draw : null }; const pair = pairOf(D.B, was.team), two = pair ?? was.team.slice(0, 2); return { s: n, who: two, text: `${two.map((m) => D.cast[m].name).join(', ')} 협동${pair ? ': 재도전까지' : ''}` };
+  if (who) return { s: n, who: [who], text: `${D.cast[who].name}: ${D.cast[who].act[0]}`, redraw: n.q !== was.q ? draw : null }; const pair = pairOf(D.B, was.team), two = pair ?? was.team.slice(0, 2); return { s: n, who: two, text: `${two.map((m) => D.cast[m].name).join(', ')} 협동${pair ? ': 재도전까지' : ''}` };
 }
 async function onDone(a) {
-  const x = round(D.bank, S.run), id = S.run.q.id, r = answer(D.bank, D.B, S.log, S.tick, S.run, a); if (!r.result) return; S.run = r.s; S.log = r.log; S.tick = r.tick; S.draft = null; keep();
-  if (r.result.retry) { phase('again'); const who = S.run.team.find((m) => D.B.act[m] === 'retry') ?? S.run.team[0]; await P.cutin(app, { who: [who], text: '새 문제로 한 번 더', cast: D.cast }); if (at === 'run' && S.run?.q.id === id) draw(); return; }
+  const x = round(D.bank, S.run), r = answer(D.bank, D.B, S.log, S.tick, S.run, a); if (!r.result) return; S.run = r.s; S.log = r.log; S.tick = r.tick; S.draft = null; keep();
+  if (r.result.retry) { phase('again'); const q = S.run.q, who = S.run.team.find((m) => D.B.act[m] === (r.result.fresh ? 'redo' : 'retry')) ?? S.run.team[0]; await P.cutin(app, { who: [who], text: r.result.fresh ? '다른 항목으로 다시' : '새 문제로 한 번 더', cast: D.cast }); if (at === 'run' && S.run?.q === q) draw(); return; }
   sfx(r.result.ok ? 'good' : 'bad'); phase('report'); top(P.hud(r.s, D.B)); P.verdict(app, { r: r.result, x, s: S.run, cast: D.cast, B: D.B, bank: D.bank, onNext: step });
 }
 function route(s) {
-  P.stop(); const p = D.cast[s.mate], rest = s.phase === 'rested', host = rest ? (s.team ? s.team.find((m) => D.B.skill[m] === 'armor') ?? s.mate : s.mate) : s.mate, h = D.cast[host], word = rest ? h.rest ?? h.good[2] : s.hp <= 2 ? p.bad[0] : P.word(D.cast, s.mate, eraOf(s), 0, s.step); phase(rest ? 'rested' : 'route'); top(P.hud(s, D.B));
-  const card = (o, i) => (o.kind === 'rest' ? `<button class="way rest" data-way="${i}">${icon('cup')}<b>쉼터</b><small>체력 +${D.B.rest}</small>${chibi(s.mate)}</button>` : `<button class="way${o.kind === 'risk' ? ' risk' : ''}" data-way="${i}">${icon(o.game)}<b>${P.GAME[o.game][0]}</b><small>${o.kind === 'risk' ? `고난도 · 틀리면 체력 -${D.B.riskHurt}` : `${D.B.q}판`}</small>${o.kind === 'risk' ? chibi((s.team ?? [s.mate])[0]) : ''}</button>`);
+  P.stop(); const p = D.cast[s.mate], rest = s.phase === 'rested', host = rest ? (s.team ? s.team.find((m) => ['nurse', 'armor'].includes(D.B.skill[m])) ?? s.mate : s.mate) : s.mate, h = D.cast[host], word = rest ? h.rest ?? h.good[2] : s.hp <= 2 ? p.bad[0] : P.word(D.cast, s.mate, eraOf(s), 0, s.step); phase(rest ? 'rested' : 'route'); top(P.hud(s, D.B));
+  const card = (o, i) => (o.kind === 'rest' ? `<button class="way rest" data-way="${i}">${icon('cup')}<b>쉼터</b><small>체력 +${restOf(D.B, s)}</small>${chibi(s.mate)}</button>` : `<button class="way${o.kind === 'risk' ? ' risk' : ''}" data-way="${i}">${icon(o.game)}<b>${P.GAME[o.game][0]}</b><small>${o.kind === 'risk' ? `고난도 · 틀리면 체력 -${has(D.B, s, 'risky') ? 1 : D.B.riskHurt}` : `${D.B.q}판`}</small>${o.kind === 'risk' ? chibi((s.team ?? [s.mate])[0]) : ''}</button>`);
   app.innerHTML = `<main class="page route"><ol class="trail" aria-label="파견 ${s.step + 1}/${D.B.steps + 1}">${Array.from({ length: D.B.steps + 1 }, (_, i) => `<li class="${i < s.step ? 'done' : i === s.step ? 'now' : ''}">${i === D.B.steps ? icon('flag') : i === s.step ? chibi(s.mate) : ''}</li>`).join('')}</ol><div class="duo"><div class="fig">${portrait(host, { mood: rest ? 3 : 2, name: h.name })}</div><p class="bub"><b>${h.name}</b>${esc(word)}</p></div><div class="ways">${rest ? '<button class="btn pri" data-act="next">다시 출발</button>' : s.opts.map(card).join('')}</div></main>`;
 }
 function finish(s) {
@@ -92,7 +92,7 @@ function finish(s) {
 }
 function list(s, rose, ev, ret = null) { // 한 판마다의 기록. 체력이 다했거나 연습이 끝났을 때는 이 화면으로 끝난다
   phase('end'); const p = D.cast[s.mate], well = s.clear; top(`<h1>${ret ? '놀이 기록' : s.concept ? '연습 끝' : s.clear ? '파견 완료' : '조기 귀환'}</h1>`);
-  app.innerHTML = `<main class="page end">${ret ? '' : `<div class="duo"><div class="fig">${portrait(s.mate, { mood: well ? 'happy' : 'hurt', name: p.name })}</div><div><p class="bub"><b>${p.name}</b>${esc(p[well ? 'good' : 'bad'][s.log.length % 3])}</p><dl class="nums mini"><div><dt>점수</dt><dd>${ev.score}<small>점</small></dd></div><div><dt>통과</dt><dd>${ev.ok}<small> / ${ev.all}</small></dd></div></dl></div></div>`}${rose.map((m) => `<p class="unlock">${icon('star')}${D.cast[m].name} 호감도 ${bondLevel(D.B, S.bond[m])}</p>`).join('')}<ul class="done">${s.log.map((l) => { const q = D.bank.byId.get(l.id), x = makeRound(D.bank, l.g, l.id, l.k, l.v), ok = l.s >= D.B.ok; return `<li class="${ok ? 'ok' : 'no'}"><details><summary>${icon(ok ? 'ok' : 'no')}<span>${esc(q.n)}<small>${P.GAME[l.g][0]} · ${Math.round(l.s * 100)}점</small></span></summary>${K.model(q, D.bank)}${x ? P.with3(D.bank, x) : ''}</details></li>`; }).join('')}</ul><div class="foot">${ret ? '<button class="btn pri" data-k="ret">결과로 돌아가기</button>' : s.sub ? '<button class="btn pri" data-act="retry">다시 도전</button>' : '<button class="btn pri" data-act="back">돌아가기</button>'}</div></main>`; toTop();
+  app.innerHTML = `<main class="page end">${ret ? '' : `<div class="duo"><div class="fig">${portrait(s.mate, { mood: well ? 'happy' : 'hurt', name: p.name })}</div><div><p class="bub"><b>${p.name}</b>${esc(p[well ? 'good' : 'bad'][s.log.length % 3])}</p><dl class="nums mini"><div><dt>점수</dt><dd>${ev.score}<small>점</small></dd></div><div><dt>통과</dt><dd>${ev.ok}<small> / ${ev.all}</small></dd></div></dl></div></div>`}${rose.map((m) => `<p class="unlock">${icon('star')}${D.cast[m].name} 호감도 ${bondLevel(D.B, S.bond[m])}</p>`).join('')}<ul class="done">${s.log.map((l) => { const q = D.bank.byId.get(l.id), x = makeRound(D.bank, l.g, l.id, l.k, l.v), ok = l.s >= D.B.ok; return `<li class="${ok ? 'ok' : 'no'}"><details><summary>${icon(ok ? 'ok' : 'no')}<span>${esc(q.n)}<small>${P.GAME[l.g][0]} · ${Math.round(l.s * 100)}점${l.x ? ' · 평균에서 뺌' : ''}</small></span></summary>${K.model(q, D.bank)}${x ? P.with3(D.bank, x) : ''}</details></li>`; }).join('')}</ul><div class="foot">${ret ? '<button class="btn pri" data-k="ret">결과로 돌아가기</button>' : s.sub ? '<button class="btn pri" data-act="retry">다시 도전</button>' : '<button class="btn pri" data-act="back">돌아가기</button>'}</div></main>`; toTop();
   $('[data-k=ret]', app)?.addEventListener('click', ret);
 }
 let drillN = 0;

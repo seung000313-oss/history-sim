@@ -102,4 +102,8 @@ export function cutOf(bank, x) { // 소거. 답이 아닌 것을 짚거나 답�
     case 'cross': return `1번: ${x.words[0].key}`; case 'letters': case 'radio': case 'cipher': case 'search': return `첫 글자 ${x.key[0]}, 끝 글자 ${x.key.at(-1)}`; default: return no(x.opts ?? x.items, 2);
   }
 }
+export function twinOf(bank, x) { // 대조. 헷갈리는 항목이 누구 이야기인지 짚는다. 섞인 항목이 없는 놀이에서는 답의 단서를 하나 더 준다
+  const l = others(bank, x).slice(0, ['wire', 'flip', 'safe', 'climb', 'gate'].includes(x.game) ? 1 : 2), q = bank.byId.get(x.id); if (l.length) return l.map((o) => `${o.q.n}: ${o.t}`).join('\n');
+  const seen = [x.ask, ...(x.lines ?? [])].join(' '), more = q.c.filter((t) => !seen.includes(t) && !/\d{3,4}년/.test(t) && !t.includes(q.n)); return `단서 하나 더: ${more[0] ?? ERA[era(q)]}`;
+}
 export { norm, clue };
