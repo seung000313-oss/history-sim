@@ -4,18 +4,27 @@
   "name": "선사·고대",
   "form": "선사 시대부터 남북국 시대까지",
   "games": [
-   "name",
-   "fact",
-   "saryo",
-   "relic",
-   "order",
+   "climb",
+   "crane",
+   "gate",
+   "belt",
+   "wire",
+   "letters",
+   "flash",
+   "dig",
+   "guest",
+   "catch",
    "map",
-   "bogi"
+   "stone",
+   "flip",
+   "twenty"
   ],
   "boss": [
-   "fact",
-   "saryo",
-   "relic"
+   "climb",
+   "wire",
+   "catch",
+   "crane",
+   "dig"
   ],
   "subs": [
    {
@@ -76,20 +85,27 @@
   "name": "고려",
   "form": "건국부터 멸망까지",
   "games": [
-   "name",
-   "fact",
-   "saryo",
-   "relic",
-   "order",
-   "bogi",
+   "arrow",
+   "patrol",
+   "recall",
+   "pot",
+   "slot",
+   "gauge",
+   "fire",
+   "radio",
+   "gate",
+   "dig",
    "map",
-   "between"
+   "scale",
+   "stone",
+   "guest"
   ],
   "boss": [
-   "bogi",
-   "fact",
-   "order",
-   "saryo"
+   "pot",
+   "arrow",
+   "patrol",
+   "scale",
+   "radio"
   ],
   "subs": [
    {
@@ -150,19 +166,28 @@
   "name": "조선",
   "form": "건국부터 세도 정치기까지",
   "games": [
-   "fact",
-   "saryo",
-   "order",
-   "bogi",
-   "between",
-   "when",
-   "relic"
+   "safe",
+   "pipe",
+   "cipher",
+   "tower",
+   "scale",
+   "search",
+   "year",
+   "dig",
+   "climb",
+   "fire",
+   "stone",
+   "letters",
+   "crane",
+   "flip",
+   "map"
   ],
   "boss": [
-   "bogi",
-   "between",
-   "fact",
-   "saryo"
+   "safe",
+   "cipher",
+   "tower",
+   "scale",
+   "search"
   ],
   "subs": [
    {
@@ -223,20 +248,28 @@
   "name": "개항기",
   "form": "흥선 대원군부터 국권 피탈까지",
   "games": [
-   "fact",
-   "saryo",
-   "order",
-   "bogi",
-   "between",
-   "when",
-   "map"
+   "cross",
+   "pipe",
+   "slot",
+   "catch",
+   "belt",
+   "wire",
+   "radio",
+   "arrow",
+   "patrol",
+   "map",
+   "safe",
+   "twenty",
+   "gauge",
+   "pot",
+   "recall"
   ],
   "boss": [
-   "bogi",
-   "between",
-   "when",
-   "saryo",
-   "fact"
+   "cross",
+   "pipe",
+   "wire",
+   "tower",
+   "twenty"
   ],
   "subs": [
    {
@@ -301,20 +334,29 @@
   "name": "일제 강점기",
   "form": "1910년부터 광복까지",
   "games": [
-   "fact",
-   "saryo",
-   "order",
-   "bogi",
-   "between",
-   "when",
-   "map"
+   "search",
+   "tower",
+   "gate",
+   "flip",
+   "fire",
+   "flash",
+   "cipher",
+   "cross",
+   "year",
+   "letters",
+   "scale",
+   "map",
+   "slot",
+   "climb",
+   "guest",
+   "crane"
   ],
   "boss": [
-   "bogi",
-   "between",
-   "when",
-   "saryo",
-   "fact"
+   "cross",
+   "search",
+   "gate",
+   "flip",
+   "scale"
   ],
   "subs": [
    {
@@ -379,19 +421,42 @@
   "name": "현대",
   "form": "광복부터 오늘까지",
   "games": [
-   "fact",
-   "order",
-   "bogi",
-   "between",
-   "when",
+   "climb",
+   "crane",
+   "arrow",
+   "gate",
+   "catch",
+   "belt",
+   "fire",
+   "patrol",
+   "stone",
+   "wire",
+   "letters",
+   "radio",
+   "flash",
+   "recall",
+   "gauge",
+   "safe",
+   "pipe",
+   "cipher",
+   "cross",
+   "slot",
+   "tower",
    "map",
-   "saryo"
+   "flip",
+   "scale",
+   "pot",
+   "search",
+   "year",
+   "twenty",
+   "guest"
   ],
   "boss": [
-   "bogi",
-   "between",
-   "fact",
-   "saryo"
+   "cross",
+   "safe",
+   "tower",
+   "pot",
+   "scale"
   ],
   "subs": [
    {

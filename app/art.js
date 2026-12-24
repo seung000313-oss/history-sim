@@ -3,7 +3,9 @@ import { esc } from './ui.js';
 let cast = {}, skins = {}, era = 0;
 const NAMED = { hurt: 1, hint: 2, calm: 3, happy: 5 }, FACE = [146, 66, 218, 218];
 export const setCast = (c, s = {}) => { cast = c; skins = s; };
+export const eraNow = () => era;
 export const setEra = (n) => { era = n; }; // 스테이지 화면에서 입을 옷. 0이면 원래 근무복
+export const dress = (n, fn) => { const was = era; era = n; try { return fn(); } finally { era = was; } }; // 한 장면만 다른 시대의 옷을 입힌다
 const skin = (who) => skins[`s${era}-${who}`]; // 시대 복장이 없는 인물은 원래 근무복을 입는다
 export const src = (who) => (skin(who) ? `assets/skin/s${era}-${who}.webp` : `assets/cast/${who}.webp`);
 export const baseOf = (who) => skin(who) ?? cast[who].img.base;

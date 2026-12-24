@@ -1,77 +1,105 @@
-// 한능검 문항 유형. 항목과 시드 하나로 발문, 자료, 다섯 선지를 만든다
+// 놀이 서른 가지의 출제와 채점. 항목과 시드 하나로 문제를 만들고, 화면이 돌려준 결과를 0~1점으로 매긴다
 import { rng } from './rng.js';
-export const IDS = ['fact', 'saryo', 'name', 'bogi', 'relic', 'order', 'when', 'between', 'map'];
-export const PTS = { name: 1, relic: 1, fact: 2, map: 2, saryo: 2, order: 2, bogi: 3, when: 3, between: 3 }; // 배점
-const EVENT = ['고대사건', '고려사건', '조선사건', '조선전쟁', '개항사건', '조약', '사절단', '항일사건', '독립전투', '현대사건', '남북합의'], REIGN = ['고구려왕', '백제왕', '신라왕', '발해왕', '고려왕', '조선왕', '정부', '식민정책', '풍속'];
-const VAGUE = /\d{3,4}년|뒤에|뒷날|나중|이후|유산|계기|원인|배경|구실|발단|영향|이어져|바탕|옛 이름|발견/; // 다른 때를 가리킬 수 있는 단서는 시기 문제에 쓰지 않는다
+import { norm, chosung, clue, pipes, cross, letterGrid, lineOf } from './puzzles.js';
+const EVENT = ['고대사건', '고려사건', '조선사건', '조선전쟁', '개항사건', '조약', '사절단', '항일사건', '독립전투', '현대사건', '남북합의'], KING = ['고구려왕', '백제왕', '신라왕', '발해왕', '고려왕', '조선왕'];
+const VAGUE = /\d{3,4}년|뒤에|뒷날|나중|이후|유산|계기|원인|배경|구실|발단|영향|이어져|바탕|옛 이름|발견/; // 다른 때를 가리킬 수 있는 단서는 순서 놀이에 쓰지 않는다
 const last = (w) => (w.replace(/[^가-힣0-9A-Za-z]+$/, '').at(-1)?.charCodeAt(0) ?? 0) - 0xac00, tail = (w) => { const c = last(w); return c >= 0 && c < 11172 ? c % 28 : 0; };
 export const josa = (w, a, b) => w + (tail(w) && !(a === '으로' && tail(w) === 8) ? a : b);
+export const ERA = ['', '선사·고대', '고려', '조선', '개항기', '일제 강점기', '현대'];
 const era = (q) => Number(q.z[0]), noun = (bank, q) => bank.groups[q.g][0], kind = (bank, q) => bank.groups[q.g][1];
 const clash = (a, b) => a.id === b.id || a.n === b.n || !!a.not?.includes(b.id) || !!b.not?.includes(a.id);
-export const PAST = ['fact', 'saryo']; // 기출 선지를 쓰는 유형
-export function index(raw, shelf = null) { // 찾기 쉽게 정리한다. shelf가 있으면 항목과 짝지은 기출도 붙인다
+export function index(raw, shelf = null) { // 찾기 쉽게 정리한다. shelf가 있으면 항목이 정답이었던 기출도 붙인다
   const byId = new Map(raw.items.map((q) => [q.id, q])), byZone = new Map(); for (const q of raw.items) byZone.set(q.z, [...(byZone.get(q.z) ?? []), q]);
-  const past = new Map(); for (const [id, l] of Object.entries(shelf?.pair ?? {})) { const v = l.flatMap(([e, n, k, who]) => { const r = shelf.byId.get(e), q = r?.q.get(n); return byId.has(id) && q?.c && q.a?.length === 1 ? [{ r, q, k, who }] : []; }); if (v.length) past.set(id, v); }
+  const past = new Map(); for (const [id, l] of Object.entries(shelf?.pair ?? {})) { const v = l.flatMap(([e, n]) => { const r = shelf.byId.get(e); return byId.has(id) && r?.q.get(n)?.a?.length ? [{ r, n }] : []; }); if (v.length) past.set(id, v); }
   return { ...raw, byId, byZone, past, fit: new Map() };
 }
-function rivals(bank, q, r, n, ok = () => true) { // 가까운 갈래의 다른 항목부터 고른다
+function rivals(bank, q, r, n, ok = () => true) { // 가까운 갈래의 다른 항목부터 고른다. 서로 헷갈려 정답이 둘이 되는 짝은 빼 둔다
   const tiers = [(o) => o.g === q.g && era(o) === era(q), (o) => o.g === q.g, (o) => noun(bank, o) === noun(bank, q) && era(o) === era(q), (o) => noun(bank, o) === noun(bank, q), (o) => kind(bank, o) === kind(bank, q) && era(o) === era(q), (o) => kind(bank, o) === kind(bank, q)], out = [];
-  for (const t of tiers) { for (const o of r.shuffle(bank.items.filter((v) => t(v) && ok(v)))) { if (out.length >= n) return out; if (!clash(o, q) && !out.some((v) => clash(v, o))) out.push(o); } }
+  for (const t of tiers) for (const o of r.shuffle(bank.items.filter((v) => t(v) && ok(v)))) { if (out.length >= n) return out; if (!clash(o, q) && !out.some((v) => clash(v, o))) out.push(o); }
   return out.length >= n ? out : null;
 }
-const dated = (q) => q.c.filter((c) => !VAGUE.test(c)), when = (q) => EVENT.includes(q.g) && q.y !== null && dated(q).length > 0;
-const ask = (bank, q) => { const n = noun(bank, q); return n === '왕' ? '(가) 왕에 대한 설명으로 옳은 것은?' : n === '정부' ? '(가) 정부 시기에 있었던 사실로 옳은 것은?' : n === '시대' ? '(가) 시대의 생활 모습으로 옳은 것은?' : `(가) ${n}에 대한 설명으로 옳은 것은?`; };
-const NOTE = ['학습 자료', '한국사 백과', '탐구 활동지'], choose = (q, r, right, wrong) => r.shuffle([{ ...right, ok: true, who: q.id }, ...wrong.map((o) => ({ ...o, ok: false }))]);
-function board(q, r, lines) { return r.next() < 0.5 ? { kind: 'talk', lines } : { kind: 'note', title: r.pick(NOTE), lines }; }
-const span = (bank, q, lv) => (o) => when(o) && era(o) === era(q) && Math.abs(o.y - q.y) > 1e-6 && (lv > 3 || Math.floor(o.y) !== Math.floor(q.y));
-const pairs = (t) => { const s = t.replace(/[^가-힣0-9]/g, ''); return new Set(Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2))); };
-const alike = (a, b) => { const x = pairs(a), y = pairs(b); return [...x].filter((v) => y.has(v)).length / Math.max(1, Math.min(x.size, y.size)); };
-function gichul(bank, q, r, lv, src) { // 기출의 발문과 선지를 그대로 쓴다. 자료만 이 항목의 단서로 새로 만들고, 정답 선지와 겹치는 단서는 뺀다
-  const l = bank.past.get(q.id); if (!l) return null; const g = r.pick(l), key = (g.k || g.q.a[0]) - 1, t = g.q.c[key], c = r.shuffle(q.c).map((v) => [alike(v, t), v]).sort((a, b) => a[0] - b[0]), far = c.filter((v) => v[0] < 0.25).map((v) => v[1]);
-  const p = g.k ? ask(bank, q) : g.q.t, mark = /밑줄 ?[^\s]*\s*[‘'`“"]+\s*([^’'`”"]+?)\s*[’'`”"]+/.exec(p)?.[1] ?? (p.includes('(가)') ? '(가)' : ''), lines = (far.length ? far : [c[0][1]]).slice(0, lv > 3 ? 2 : 3);
-  return { ask: p, pts: g.k ? PTS.fact : g.q.p ?? PTS.fact, from: { id: g.r.id, n: g.q.n, name: `제${g.r.round}회 ${g.q.n}번`, whole: !g.k }, mat: src ? { kind: 'src', lines: q.src, mark } : mark === '(가)' && r.next() < 0.5 ? { kind: 'talk', lines, mark } : { kind: 'note', title: r.pick(NOTE), lines, mark }, opts: g.q.c.map((v, i) => ({ t: v, ok: i === key, ...(i === key ? { who: q.id } : g.who[i] ? { who: g.who[i] } : {}) })) };
+const isWord = (lo, hi) => (q) => /^[가-힣 ]+$/.test(q.n) && norm(q.n).length >= lo && norm(q.n).length <= hi, tag = (q) => q.n.length <= 11;
+const nm = (o, ok) => ({ t: o.n, who: o.id, ok }), cl = (o, r, ok) => ({ t: r.pick(o.c), who: o.id, ok }), own = (q, r, n) => r.shuffle(q.c).slice(0, n).map((t) => ({ t, who: q.id, ok: true }));
+const sheet = (q, r, n = 2) => r.shuffle(q.c).slice(0, n); // 답이 이름일 때 보여 주는 단서
+function names(bank, q, r, n, lines = 2) { const w = tag(q) && rivals(bank, q, r, n - 1, tag); return w && { ask: `어떤 ${noun(bank, q)}의 설명입니까?`, lines: sheet(q, r, lines), opts: r.shuffle([nm(q, true), ...w.map((o) => nm(o, false))]) }; }
+function sorted(bank, q, r, good, bad) { const w = rivals(bank, q, r, bad); return w && r.shuffle([...own(q, r, good), ...w.map((o) => cl(o, r, false))]); }
+const yearOf = (q) => { if (q.y === null || !(EVENT.includes(q.g) || KING.includes(q.g))) return null; const y = Math.floor(q.y); return y > 0 && String(q.t ?? '').match(/\d{2,4}/)?.[0] === String(y) ? y : null; }; // 때 글의 첫 연도와 맞는 항목만 해를 묻는다
+const yearName = (q) => (KING.includes(q.g) ? `${q.n} 즉위` : q.n), dated = (q) => q.c.filter((c) => !VAGUE.test(c));
+function timed(bank, q, r, lv, n) { // 때가 다른 항목 n개를 이른 것부터. q가 꼭 들어간다
+  const king = KING.includes(q.g); if (q.y === null || !(king || EVENT.includes(q.g)) || !tag(q)) return null; const gap = lv > 3 ? 1 : 3, out = [q];
+  for (const o of r.shuffle(bank.items.filter((v) => v.y !== null && tag(v) && (king ? v.g === q.g : EVENT.includes(v.g) && era(v) === era(q))))) if (out.length < n && out.every((v) => !clash(v, o) && Math.abs(Math.floor(v.y) - Math.floor(o.y)) >= gap)) out.push(o);
+  return out.length === n ? out.sort((a, b) => a.y - b.y) : null;
 }
-const MAKE = {
-  fact(bank, q, r, lv) { const g = gichul(bank, q, r, lv); if (g) return g; const c = r.shuffle(q.c), w = rivals(bank, q, r, 4); return w && { ask: ask(bank, q), mat: board(q, r, c.slice(1, lv > 3 ? 2 : 3)), opts: choose(q, r, { t: c[0] }, w.map((o) => ({ t: r.pick(o.c), who: o.id }))) }; },
-  saryo(bank, q, r, lv) { const g = q.src && gichul(bank, q, r, lv, true); if (g) return g; const w = q.src && rivals(bank, q, r, 4); return w && { ask: ask(bank, q).replace('(가)', '다음 자료와 관련된'), mat: { kind: 'src', lines: q.src }, opts: choose(q, r, { t: r.pick(q.c) }, w.map((o) => ({ t: r.pick(o.c), who: o.id }))) }; },
-  name(bank, q, r, lv) { const w = rivals(bank, q, r, 4); return w && { ask: `(가)에 들어갈 ${josa(noun(bank, q), '으로', '로')} 옳은 것은?`, mat: board(q, r, r.shuffle(q.c).slice(0, lv > 2 ? 2 : 3)), opts: choose(q, r, { t: q.n }, w.map((o) => ({ t: o.n, who: o.id }))) }; },
-  bogi(bank, q, r) {
-    const w = rivals(bank, q, r, 2); if (!w) return null; const c = r.shuffle(q.c), PAIR = ['ㄱ, ㄴ', 'ㄱ, ㄷ', 'ㄴ, ㄷ', 'ㄴ, ㄹ', 'ㄷ, ㄹ']; let box, key;
-    do { box = r.shuffle([{ t: c[0], who: q.id }, { t: c[1], who: q.id }, ...w.map((o) => ({ t: r.pick(o.c), who: o.id }))]); key = box.flatMap((v, i) => (v.who === q.id ? ['ㄱㄴㄷㄹ'[i]] : [])).join(', '); } while (!PAIR.includes(key));
-    return { ask: ask(bank, q).replace('옳은 것은?', '옳은 것만을 <보기>에서 고른 것은?'), mat: { ...board(q, r, [c[2]]), box }, opts: PAIR.map((t) => ({ t, ok: t === key })) };
-  },
-  relic(bank, q, r) { const w = q.art && r.shuffle(bank.items.filter((o) => o.art && !clash(o, q))).slice(0, 4); return w?.length === 4 && { ask: '(가)에 해당하는 문화유산으로 옳은 것은?', mat: board(q, r, r.shuffle(q.c).slice(0, 2)), opts: choose(q, r, { art: q.art, t: '' }, w.map((o) => ({ art: o.art, t: '', who: o.id }))) }; },
-  order(bank, q, r, lv) {
-    const reign = REIGN.includes(q.g) && q.y !== null, l = when(q) ? bank.items.filter(span(bank, q, lv)) : reign ? bank.items.filter((o) => o.g === q.g && Math.floor(o.y) !== Math.floor(q.y)) : [], a = r.shuffle(l), b = a.find((o) => Math.abs(o.y - a[0].y) > 0.05 && (lv > 3 || Math.floor(o.y) !== Math.floor(a[0].y))); if (!b) return null;
-    const box = r.shuffle([q, a[0], b]).map((o) => ({ t: r.pick(reign ? o.c : dated(o)), who: o.id, y: o.y })), M = ['(가)', '(나)', '(다)'], key = [0, 1, 2].sort((i, j) => box[i].y - box[j].y).map((i) => M[i]).join(' - ');
-    const all = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map((p) => p.map((i) => M[i]).join(' - ')), drop = r.pick(all.filter((t) => t !== key));
-    const word = q.g === '정부' ? '(가)~(다) 정부 시기의 사실을' : q.g === '식민정책' ? '(가)~(다) 정책을 시행된' : q.g === '풍속' ? '(가)~(다) 풍속을 한 해에 지내는' : reign ? '(가)~(다) 왕을 즉위한' : '(가)~(다)를 일어난';
-    return { ask: `${word} 순서대로 옳게 나열한 것은?`, mat: { kind: 'seq', box: box.map(({ t, who }) => ({ t, who })) }, opts: all.filter((t) => t !== drop).map((t) => ({ t, ok: t === key })) };
-  },
-  when(bank, q, r, lv) {
-    if (!when(q)) return null; const l = r.shuffle(bank.items.filter(span(bank, q, lv))), marks = []; for (const o of l) if (marks.length < 6 && marks.every((m) => Math.floor(m.y) !== Math.floor(o.y))) marks.push(o);
-    marks.sort((a, b) => a.y - b.y); const at = marks.filter((m) => m.y < q.y).length - 1; if (marks.length < 6 || at < 0 || at > 4) return null;
-    return { ask: '다음 상황이 나타난 시기를 연표에서 옳게 고른 것은?', mat: { kind: 'line', lines: [r.pick(dated(q))], marks: marks.map((m) => ({ y: lv > 4 ? '' : String(Math.floor(m.y)), who: m.id })) }, opts: ['(가)', '(나)', '(다)', '(라)', '(마)'].map((t, i) => ({ t, ok: i === at })) };
-  },
-  between(bank, q, r, lv) {
-    if (!when(q)) return null; const l = bank.items.filter(span(bank, q, lv)).sort((a, b) => a.y - b.y), pre = l.filter((o) => o.y < q.y), post = l.filter((o) => o.y > q.y); if (!pre.length || !post.length) return null;
-    const a = pre.at(-1 - r.int(Math.min(2, pre.length))), b = post[r.int(Math.min(2, post.length))], w = r.shuffle(l.filter((o) => o !== a && o !== b && (o.y < a.y - 0.05 || o.y > b.y + 0.05))).slice(0, 4); if (w.length < 4) return null;
-    return { ask: '(가), (나) 사이의 시기에 있었던 사실로 옳은 것은?', mat: { kind: 'seq', box: [a, b].map((o) => ({ t: r.pick(dated(o)), who: o.id })) }, opts: choose(q, r, { t: r.pick(dated(q)) }, w.map((o) => ({ t: r.pick(dated(o)), who: o.id }))) };
-  },
-  map(bank, q, r) {
-    if (!q.map) return null; const pins = [q], far = (a, b) => (Math.abs(a.map[0] - b.map[0]) > 0.62 || Math.abs(a.map[1] - b.map[1]) > 1.6); for (const o of r.shuffle(bank.items.filter((v) => v.map))) if (pins.length < 5 && pins.every((p) => far(p, o) && p.map[2] !== o.map[2])) pins.push(o);
-    if (pins.length < 5) return null; pins.sort((a, b) => b.map[0] - a.map[0]); const land = noun(bank, q) === '지역';
-    return { ask: land ? '다음 설명에 해당하는 지역을 지도에서 옳게 고른 것은?' : '다음 자료와 관련된 지역을 지도에서 옳게 고른 것은?', mat: { kind: 'map', lines: r.shuffle(q.c).slice(0, 2), pins: pins.map((o) => o.map) }, opts: pins.map((o, i) => ({ t: `(${'가나다라마'[i]})`, ok: o === q, place: o.map[2] })) };
-  },
+const clip = (v) => Math.max(0, Math.min(1, v)), tried = (a, n) => Math.max(1, Math.min(n, Number(a?.tries) || 1)), one = (x, a) => (x.opts[a]?.ok ? 1 : 0), marks = (miss) => [1, 0.7, 0.35][miss] ?? 0, set = (a) => new Set(Array.isArray(a) ? a.map(Number) : []);
+const word = (lo, hi, more) => (bank, q, r, lv) => (isWord(lo, hi)(q) ? { ask: `어떤 ${noun(bank, q)}의 이름입니까?`, lines: sheet(q, r, 2), key: norm(q.n), ...more(bank, q, r, lv) } : null);
+
+export const GAMES = {
+  climb: { sec: 10, make(bank, q, r) { const w = rivals(bank, q, r, 3); return w && { ask: `${q.n}에 맞는 돌을 밟고 오르십시오.`, steps: own(q, r, 3).map((o, i) => ({ cue: `${i + 1}층`, opts: r.shuffle([o, cl(w[i], r, false)]) })) }; }, grade: (x, a) => [1, 0.5, 0][x.steps.filter((s, i) => !s.opts[a?.[i]]?.ok).length] ?? 0 },
+  crane: { sec: 28, make: (bank, q, r) => names(bank, q, r, 4), grade: one },
+  arrow: { sec: 30, make: (bank, q, r) => names(bank, q, r, 5), grade: one },
+  gate: { sec: 9, make(bank, q, r) { const l = tag(q) && rivals(bank, q, r, 5, tag); if (!l) return null; const all = [q, ...l]; return { ask: '설명에 맞는 문으로 달리십시오.', steps: r.shuffle(all.slice(0, 3).map((o) => ({ cue: r.pick(o.c), opts: r.shuffle([nm(o, true), ...r.shuffle(all.filter((v) => v !== o)).slice(0, 2).map((v) => nm(v, false))]) }))) }; }, grade: (x, a) => [1, 0.65, 0.2][x.steps.filter((s, i) => !s.opts[a?.[i]]?.ok).length] ?? 0 },
+  catch: { sec: 0, make(bank, q, r) { const l = sorted(bank, q, r, 3, 4); return l && { ask: `${q.n}의 기와만 받으십시오.`, items: l.map((o, i) => ({ ...o, lane: r.int(3), at: i * 2.6 })), fall: 5.2 }; }, grade: (x, a) => { const h = set(a); return marks(x.items.filter((o, i) => h.has(i) !== o.ok).length); } },
+  belt: { sec: 7, make(bank, q, r) { const l = sorted(bank, q, r, 3, 3); return l && { ask: `${q.n}의 짐만 배에 실으십시오.`, items: l }; }, grade: (x, a) => marks(x.items.filter((o, i) => a?.[i] !== o.ok).length) },
+  fire: { sec: 0, make(bank, q, r) { const l = sorted(bank, q, r, 3, 3), lane = r.shuffle([0, 1, 2]); return l && { ask: `${q.n}의 이야기가 아닌 불씨만 끄십시오.`, items: l.map((o, i) => ({ ...o, lane: lane[i % 3], at: i * 2.1 })), rise: 9 }; }, grade: (x, a) => { const h = set(a); return marks(x.items.filter((o, i) => h.has(i) === o.ok).length); } },
+  patrol: { sec: 55, make(bank, q, r) { // 순라를 돌며 맞는 문서만 줍는다
+    const l = sorted(bank, q, r, 3, 3); if (!l) return null; const cells = r.shuffle(Array.from({ length: 48 }, (_, i) => [i % 8, Math.floor(i / 8)]).filter(([x, y]) => !(x < 2 && y > 3) && x % 2 === 1)), at = [];
+    for (const c of cells) if (at.length < 6 && at.every((o) => Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) >= 3)) at.push(c); for (const c of cells) if (at.length < 6 && !at.includes(c)) at.push(c);
+    return { ask: `${q.n}의 문서만 주워 오십시오.`, items: l.map((o, i) => ({ ...o, x: at[i][0], y: at[i][1] })), carts: [r.int(3), 3 + r.int(3)] }; }, grade: (x, a) => { const h = set(a); return marks(x.items.filter((o, i) => h.has(i) !== o.ok).length); } },
+  stone: { sec: 40, make(bank, q, r, lv) { const l = timed(bank, q, r, lv, 4); return l && { ask: KING.includes(q.g) ? '먼저 즉위한 왕부터 밟고 건너십시오.' : '먼저 일어난 일부터 밟고 건너십시오.', items: r.shuffle(l.map((o, i) => ({ t: o.n, who: o.id, i }))) }; }, grade: (x, a) => { let at = 0, miss = 0; for (const k of Array.isArray(a) ? a : []) { if (x.items[k]?.i === at) at++; else miss++; } return at === 4 ? [1, 0.7, 0.4, 0.1][miss] ?? 0 : 0; } },
+  wire: { sec: 50, make(bank, q, r) { const w = tag(q) && rivals(bank, q, r, 3, tag), l = w && r.shuffle([q, ...w]); return l && { ask: '이름과 설명을 줄로 이으십시오.', left: l.map((o) => o.n), right: r.shuffle(l.map((o, i) => ({ ...cl(o, r, true), i }))) }; }, grade: (x, a) => [1, 0, 0.4][x.left.filter((_, i) => x.right[a?.[i]]?.i !== i).length] ?? 0 },
+  letters: { sec: 45, make: word(3, 8, (bank, q, r) => { const key = norm(q.n), l = [...new Set((rivals(bank, q, r, 6, isWord(2, 8)) ?? []).flatMap((o) => [...norm(o.n)]))].filter((c) => !key.includes(c)); return { tiles: r.shuffle([...key, ...r.shuffle(l).slice(0, key.length > 5 ? 3 : 4)]) }; }), grade: (x, a) => (norm(a ?? '') === x.key ? 1 : 0) },
+  radio: { sec: 50, make: word(2, 9, (bank, q) => ({ cho: chosung(q.n) })), grade: (x, a) => (norm(a ?? '') === x.key ? 1 : 0) },
+  flash: { sec: 32, make(bank, q, r) { const l = sorted(bank, q, r, 4, 1); return l && { ask: `${q.n}의 이야기가 아닌 쪽지 하나를 찾으십시오.`, items: l }; }, grade: (x, a) => (x.items[a] && !x.items[a].ok ? 1 : 0) },
+  recall: { sec: 20, make(bank, q, r) { const w = tag(q) && rivals(bank, q, r, 3, tag); if (!w) return null; const show = r.shuffle([q, ...w]).map((o) => nm(o, o === q)); return { ask: '네 명패를 외우고, 사라진 명패의 설명을 고르십시오.', show, hole: show.findIndex((o) => o.ok), look: 6, opts: r.shuffle([cl(q, r, true), ...w.slice(0, 2).map((o) => cl(o, r, false))]) }; }, grade: one },
+  gauge: { sec: 26, make(bank, q, r) { const y = yearOf(q), l = y && r.shuffle(bank.items.filter((o) => yearOf(o) && Math.abs(yearOf(o) - y) >= 4)).sort((a, b) => Math.abs(yearOf(a) - y) - Math.abs(yearOf(b) - y)).slice(0, 14), ys = [y]; if (!l) return null; for (const o of r.shuffle(l)) if (ys.length < 5 && ys.every((v) => Math.abs(v - yearOf(o)) >= 4)) ys.push(yearOf(o)); return ys.length === 5 && { ask: `${yearName(q)}: 몇 년입니까?`, opts: ys.sort((a, b) => a - b).map((v) => ({ t: `${v}년`, ok: v === y })) }; }, grade: one },
+  safe: { sec: 0, make(bank, q, r) { const w = tag(q) && rivals(bank, q, r, 5, tag); if (!w) return null; const all = [q, ...w]; return { ask: '다이얼마다 맞는 이름을 맞춰 서고를 여십시오.', tries: 3, dials: r.shuffle(all.slice(0, 3)).map((o) => ({ cue: r.pick(o.c), opts: r.shuffle([nm(o, true), ...r.shuffle(all.filter((v) => v !== o)).slice(0, 3).map((v) => nm(v, false))]) })) }; }, grade: (x, a) => (x.dials.every((d, i) => d.opts[a?.v?.[i]]?.ok) ? [1, 0.8, 0.6][tried(a, 3) - 1] : 0) },
+  pipe: { sec: 0, make(bank, q, r) { const x = names(bank, q, r, 4); return x && { ...x, ...pipes(4, r) }; }, grade: one },
+  cipher: { sec: 0, make: word(2, 6, () => ({ tries: 5 })), grade: (x, a) => (norm(a?.v ?? '') === x.key ? [1, 1, 0.9, 0.8, 0.7][tried(a, 5) - 1] : 0) },
+  cross: { sec: 0, make(bank, q, r) { const x = isWord(2, 6)(q) && cross(bank, q, r, clash); return x && { ask: '설명을 읽고 이름을 채우십시오.', ...x }; }, grade: (x, a) => { const n = x.words.filter((w, i) => norm(a?.[i] ?? '') === w.key).length / x.words.length; return n === 1 ? 1 : n * 0.8; } },
+  slot: { sec: 40, make(bank, q, r, lv) { const l = timed(bank, q, r, lv, 5); if (!l) return null; const at = l.indexOf(q), m = l.filter((o) => o !== q); return { ask: `${yearName(q)}: 연표의 어디에 들어갑니까?`, marks: m.map((o) => ({ t: yearName(o), who: o.id, y: lv < 4 && yearOf(o) ? `${yearOf(o)}년` : '' })), opts: Array.from({ length: 5 }, (_, i) => ({ t: i === 0 ? `${m[0].n} 앞` : i === 4 ? `${m[3].n} 뒤` : `${m[i - 1].n} 다음`, ok: i === at })) }; }, grade: (x, a) => (x.opts[a]?.ok ? 1 : Math.abs(a - x.opts.findIndex((o) => o.ok)) === 1 ? 0.3 : 0) },
+  tower: { sec: 0, make(bank, q, r, lv) { const l = timed(bank, q, r, lv, 4); if (!l || l.some((o) => !dated(o).length)) return null; let items; do items = r.shuffle(l.map((o, i) => ({ t: r.pick(KING.includes(o.g) ? o.c : dated(o)), who: o.id, i }))); while (items.every((o, k) => o.i === k) || items.every((o, k) => o.i === 3 - k)); return { ask: '이른 때가 아래로 가도록 탑을 다시 쌓으십시오.', items, tries: 2 }; }, grade: (x, a) => (a?.v?.length === 4 && a.v.every((k, i) => x.items[k]?.i === i) ? [1, 0.75][tried(a, 2) - 1] : 0) },
+  map: { sec: 32, make(bank, q, r) {
+    if (!q.map) return null; const pins = [q], far = (a, b) => Math.abs(a.map[0] - b.map[0]) > 0.62 || Math.abs(a.map[1] - b.map[1]) > 1.6; for (const o of r.shuffle(bank.items.filter((v) => v.map))) if (pins.length < 5 && pins.every((p) => far(p, o) && p.map[2] !== o.map[2])) pins.push(o);
+    if (pins.length < 5) return null; pins.sort((a, b) => b.map[0] - a.map[0]); const land = noun(bank, q) === '지역'; return { ask: land ? '설명에 맞는 지역으로 가십시오.' : `${josa(q.n, '과', '와')} 관련된 지역으로 가십시오.`, lines: sheet(q, r, 2), opts: pins.map((o) => ({ t: o.map[2], who: o.id, ok: o === q, at: o.map.slice(0, 2) })) }; }, grade: one },
+  dig: { sec: 45, make(bank, q, r) { const w = q.art && r.shuffle(bank.items.filter((o) => o.art && !clash(o, q))).slice(0, 3); return w && { ask: '흙을 걷어 내고 유물의 이름을 고르십시오.', art: q.art, opts: r.shuffle([nm(q, true), ...w.map((o) => nm(o, false))]) }; }, grade: one },
+  flip: { sec: 0, make(bank, q, r) { const w = tag(q) && rivals(bank, q, r, 3, tag); return w && { ask: '이름과 설명이 짝이 되게 카드를 뒤집으십시오.', look: 9, cards: r.shuffle([q, ...w].flatMap((o, i) => [{ ...nm(o, true), i, k: 'n' }, { ...cl(o, r, true), i, k: 'c' }])) }; }, grade: (x, a) => { const l = Array.isArray(a) ? a : [], ok = ([i, j]) => i !== j && x.cards[i]?.i === x.cards[j]?.i; return new Set(l.filter(ok).map(([i]) => x.cards[i].i)).size === 4 ? [1, 0.9, 0.65, 0.3][l.filter((v) => !ok(v)).length] ?? 0 : 0; } },
+  scale: { sec: 0, make(bank, q, r) { const w = tag(q) && rivals(bank, q, r, 1, tag)?.[0]; return w && { ask: '설명을 주인의 접시에 올려 저울을 맞추십시오.', pans: [q.n, w.n], items: r.shuffle([...own(q, r, 3).map((o) => ({ ...o, i: 0 })), ...own(w, r, 3).map((o) => ({ ...o, i: 1 }))]) }; }, grade: (x, a) => marks(x.items.filter((o, i) => a?.[i] !== o.i).length) },
+  pot: { sec: 0, make(bank, q, r) { const l = sorted(bank, q, r, 3, 4); return l && { ask: `${q.n}의 조각 세 개로 항아리를 맞추십시오.`, items: l, tries: 2 }; }, grade: (x, a) => { const h = set(a?.v), n = x.items.filter((o, i) => o.ok && h.has(i)).length; return h.size === 3 && n === 3 ? [1, 0.75][tried(a, 2) - 1] : 0; } },
+  search: { sec: 0, make(bank, q, r, lv) { const W = lv > 3 ? 6 : 5, w = isWord(2, W)(q) && rivals(bank, q, r, 3, isWord(2, W)), key = norm(q.n), g = w && letterGrid(key, w.map((o) => norm(o.n)), r, W); return g && { ask: `어떤 ${noun(bank, q)}의 이름입니까? 글자판에서 찾아 그으십시오.`, lines: sheet(q, r, 2), key, W, grid: g, tries: 3 }; }, grade: (x, a) => { const t = lineOf(x.W, a?.v?.[0], a?.v?.[1]).map((i) => x.grid[i]).join(''); return t === x.key || [...t].reverse().join('') === x.key ? [1, 0.75, 0.4][tried(a, 3) - 1] : 0; } },
+  year: { sec: 0, make(bank, q, r) { const y = yearOf(q); if (!y) return null; const lo = Math.max(1, Math.min(1925, y - 10 - r.int(81))); return { ask: `${yearName(q)}: 몇 년입니까?`, lo, hi: lo + 100, key: y, tries: 5 }; }, grade: (x, a) => (Number(a?.v) === x.key ? [1, 1, 0.8, 0.6, 0.4][tried(a, 5) - 1] : 0) },
+  twenty: { sec: 0, make(bank, q, r) { const x = names(bank, q, r, 6); return x && { ...x, ask: `어떤 ${noun(bank, q)}입니까? 힌트를 적게 볼수록 점수가 높습니다.`, lines: undefined, clues: r.shuffle(q.c).slice(0, 4) }; }, grade: (x, a) => (x.opts[a?.k]?.ok ? clip(1 - 0.12 * ((Number(a.open) || 1) - 1) - 0.45 * (Number(a.miss) || 0)) : 0) },
+  guest: { sec: 26, make(bank, q, r) { const e = era(q), to = [0, 3, 4, 1, 2, 3, 2][e], ok = (o) => !['지역', '세시 풍속'].includes(noun(bank, o)) && !/^6-[456]/.test(o.z) && tag(o); if (!ok(q)) return null; const l = []; for (const o of r.shuffle(bank.items.filter((v) => ok(v) && era(v) === to && kind(bank, v) === kind(bank, q)))) if (l.length < 4 && !clash(o, q) && !l.some((v) => clash(v, o))) l.push(o); return l.length === 4 && { era: to, ask: `${ERA[to]} 잔치에 다른 시대의 이름표를 단 손님 하나가 있습니다.`, opts: r.shuffle([nm(q, true), ...l.map((o) => nm(o, false))]) }; }, grade: one },
 };
+export const IDS = Object.keys(GAMES);
 export function makeRound(bank, game, id, seed, lv = 1) {
-  const q = bank.byId.get(id); if (!q || !Object.hasOwn(MAKE, game) || !Number.isInteger(seed)) return null; const m = MAKE[game](bank, q, rng(seed), lv); return m ? { game, id, pts: PTS[game], ...m } : null;
+  const q = bank.byId.get(id); if (!q || !Object.hasOwn(GAMES, game) || !Number.isInteger(seed)) return null; const x = GAMES[game].make(bank, q, rng(seed), lv); return x ? { game, id, sec: GAMES[game].sec, ...x } : null;
 }
-export function fits(bank, game, lv, q) { // 이 항목으로 이 유형을 만들 수 있는지. 한 번 센 것은 기억한다
+export function fits(bank, game, lv, q) { // 이 항목으로 이 놀이를 만들 수 있는지. 한 번 센 것은 기억한다
   const k = `${game}:${lv}:${q.id}`; if (!bank.fit.has(k)) bank.fit.set(k, [3, 71, 905].every((s) => makeRound(bank, game, q.id, s, lv))); return bank.fit.get(k);
 }
-export const keyOf = (x) => x.opts.findIndex((o) => o.ok);
-export const grade = (x, a) => (Array.isArray(a) && Number(a[0]) === keyOf(x) ? 1 : 0);
-const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], cho = (t) => [...t].map((c) => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 ? CHO[Math.floor(n / 588)] : c; }).join('');
-export function hintOf(bank, x) { const q = bank.byId.get(x.id), y = q.t && !/^\d+\.|^음력|^양력/.test(q.t) ? q.t : ''; if (['when', 'between'].includes(x.game)) return y; if (x.game === 'order') { const w = x.mat.box[0].who, o = bank.byId.get(w); return `(가)는 ${o.n}`; } if (x.game === 'map') return `첫소리 ${cho(q.map[2])}`; return `첫소리 ${cho(q.n)}`; }
-export const cutOf = (x) => { const r = rng(x.id.length * 131 + x.opts.length + keyOf(x) * 17); return r.shuffle(x.opts.flatMap((o, i) => (o.ok ? [] : [i]))).slice(0, 2); }; // 지울 틀린 선지 두 개
+export const grade = (x, a) => { try { return clip(GAMES[x.game].grade(x, a) || 0); } catch { return 0; } };
+const all = (x) => [x.opts, x.items, x.show, x.right, x.marks, x.cards, x.words, ...(x.steps ?? []).map((s) => s.opts), ...(x.dials ?? []).map((d) => d.opts)].flatMap((l) => l ?? []);
+export function others(bank, x) { // 함께 나온 다른 항목과 그 항목의 단서. 판정에서 누구의 이야기였는지 알려 준다
+  const out = new Map(); for (const o of all(x)) if (o.who && o.who !== x.id && !out.has(o.who)) { const q = bank.byId.get(o.who), t = o.cue ?? o.t; out.set(o.who, { q, t: q.c.includes(t) ? t : [...(x.steps ?? []), ...(x.dials ?? [])].map((s) => s.cue).find((c) => q.c.includes(c)) ?? x.right?.find((v) => v.who === o.who)?.t ?? q.c[0] }); } return [...out.values()];
+}
+const veil = (y) => `${Math.floor(y / 10)}◯년`, right = (x) => x.opts.find((o) => o.ok), firstOf = (x) => x.items.find((o) => o.i === 0).t;
+export function hintOf(bank, x) { // 귀띔. 답을 다 보여 주지 않는다
+  const q = bank.byId.get(x.id), good = (l) => `맞는 것 하나: ${l.find((o) => o.ok).t}`;
+  switch (x.game) {
+    case 'climb': return `1층의 답은 ${x.steps[0].opts.findIndex((o) => o.ok) + 1}번째 돌`; case 'gate': return x.steps.map((s) => chosung(right(s).t)).join(', '); case 'safe': return x.dials.map((s) => chosung(right(s).t)).join(', ');
+    case 'catch': case 'belt': case 'fire': case 'patrol': case 'pot': return good(x.items); case 'flash': return `섞인 쪽지의 주인은 ${chosung(bank.byId.get(x.items.find((o) => !o.ok).who).n)}`;
+    case 'wire': return `${x.left[0]}: ${x.right.find((o) => o.i === 0).t}`; case 'flip': return `${q.n}: ${x.cards.find((o) => o.who === x.id && o.k === 'c').t}`; case 'recall': return `사라진 명패의 첫소리 ${chosung(q.n)}`;
+    case 'stone': case 'tower': return `가장 이른 것: ${firstOf(x)}`; case 'gauge': case 'year': return veil(yearOf(q)); case 'slot': case 'guest': return q.t || ERA[era(q)]; case 'map': return `첫소리 ${chosung(q.map[2])}`;
+    case 'cross': return x.words.map((w) => chosung(w.key)).join(', '); case 'scale': return `${x.pans[0]}: ${x.items.find((o) => o.i === 0).t}`; case 'radio': return `첫 글자 ${x.key[0]}`; default: return `첫소리 ${chosung(q.n)}`;
+  }
+}
+export function cutOf(bank, x) { // 소거. 답이 아닌 것을 짚거나 답의 일부를 연다
+  const no = (l, n) => `답이 아님: ${l.filter((o) => !o.ok).slice(0, n).map((o) => o.t).join(', ')}`;
+  switch (x.game) {
+    case 'climb': case 'gate': return `첫 답: ${right(x.steps[0]).t}`; case 'safe': return `첫 다이얼: ${right(x.dials[0]).t}`; case 'flash': return `진짜 쪽지: ${x.items.filter((o) => o.ok).slice(0, 2).map((o) => o.t).join(', ')}`;
+    case 'wire': { const i = x.left.length - 1; return `${x.left[i]}: ${x.right.find((o) => o.i === i).t}`; } case 'flip': { const o = x.cards.find((v) => v.who !== x.id && v.k === 'n'); return `${o.t}: ${x.cards.find((v) => v.i === o.i && v.k === 'c').t}`; }
+    case 'stone': case 'tower': return `가장 늦은 것: ${x.items.find((o) => o.i === 3).t}`; case 'year': return `${x.key - (x.key % 5)}년~${x.key - (x.key % 5) + 4}년 사이`; case 'scale': return `${x.pans[1]}: ${x.items.find((o) => o.i === 1).t}`;
+    case 'cross': return `1번: ${x.words[0].key}`; case 'letters': case 'radio': case 'cipher': case 'search': return `첫 글자 ${x.key[0]}, 끝 글자 ${x.key.at(-1)}`; default: return no(x.opts ?? x.items, 2);
+  }
+}
+export { norm, clue };

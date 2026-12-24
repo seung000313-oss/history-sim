@@ -3,9 +3,8 @@ import { gains } from './bond.js';
 import { points } from './run.js';
 export const findSub = (B, id) => { for (const st of B.stages) { const i = st.subs.findIndex((u) => u.id === id); if (i >= 0) return { games: st.games, boss: st.boss, q: B.q, ...st.subs[i], stage: st.id, i, lv: st.id }; } return null; };
 export const inField = (field, topic) => topic.some((t) => field.includes(t));
-export const score = (got, all) => Math.round(got / Math.max(1, all) * 100); // 배점을 100점으로 바꾼 점수
-export const starOf = (B, got, all) => [B.star.one, B.star.two, B.star.three].filter((v) => got >= all * v - 1e-9).length; // 60점 3급, 70점 2급, 80점 1급
-export const need = (B, all, n) => Math.ceil(all * [0, B.star.one, B.star.two, B.star.three][n] - 1e-9);
+export const score = (got, all) => Math.round(got / Math.max(1, all) * 100); // 판 점수의 평균
+export const starOf = (B, got, all) => [B.star.one, B.star.two, B.star.three].filter((v) => score(got, all) >= v * 100).length; // 60점 3급, 70점 2급, 80점 1급
 export function tally(B, star, stage) { const l = B.stages.find((s) => s.id === stage).subs.map((u) => star[u.id]); return { sum: l.reduce((a, b) => a + (b ?? 0), 0), done: l.filter((v) => v !== undefined).length, bare: l.filter((v) => !v).length, pass: l.every((v) => v >= 1) && l.reduce((a, b) => a + (b ?? 0), 0) >= B.star.pass }; }
 export const stageOpen = (B, star, stage) => stage <= 1 || star.open === true || (stageOpen(B, star, stage - 1) && tally(B, star, stage - 1).pass);
 export function subOpen(B, star, id) { const u = findSub(B, id); return !!u && stageOpen(B, star, u.stage) && (u.i === 0 || star.open === true || star[`${u.stage}-${u.i}`] !== undefined); }
@@ -18,10 +17,10 @@ export function nextSub(B, star) { // 이어서 할 곳. 새 곳이 없으면 �
 }
 export const pairOf = (B, team) => B.pairs.find(([a, b]) => team.includes(a) && team.includes(b)) ?? null;
 export function settle(B, S, run) { // 끝난 근무를 저장값에 옮기고 무엇이 달라졌는지 알려 준다
-  const team = run.team ?? [run.mate], ok = run.log.filter((l) => l.s).length, all = run.log.length, p = points(run.log), drill = !!run.concept, u = run.sub ? findSub(B, run.sub) : null;
+  const team = run.team ?? [run.mate], ok = run.log.filter((l) => l.s >= B.ok).length, all = run.log.length, p = points(run.log), drill = !!run.concept, u = run.sub ? findSub(B, run.sub) : null;
   const n = { ...S, best: Math.max(S.best, run.best), day: S.day + (drill ? 0 : 1), clears: S.clears + (!drill && run.clear ? 1 : 0), run: null, draft: null }, ev = { ok, all, pts: p, score: score(p.got, p.all), team, star: null, was: null, mate: null, passed: false };
   const pay = (star, was) => { ev.gain = gains(B, run, star, was); n.bond = { ...S.bond }; for (const m of team) n.bond[m] = (S.bond[m] ?? 0) + ev.gain[m]; };
-  if (!u) { pay(null); if (run.concept === 'exam') { ev.was = S.exam ?? null; n.exam = Math.max(S.exam ?? 0, ev.score); } return { S: n, ev }; }
+  if (!u) { pay(null); return { S: n, ev }; }
   if (run.clear) {
     ev.star = starOf(B, p.got, p.all); ev.was = S.star[u.id] ?? null; n.star = { ...S.star, [u.id]: Math.max(ev.was ?? 0, ev.star) };
     if (u.mate && ev.was === null) ev.mate = u.mate; ev.passed = !tally(B, S.star, u.stage).pass && tally(B, n.star, u.stage).pass;
