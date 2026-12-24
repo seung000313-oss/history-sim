@@ -2,7 +2,7 @@
 import { $, $$, esc, icon, el, loop, live, top, PACE, anim, still } from './ui.js';
 import { VIEW, setLand } from './games3.js';
 import { hintOf, cutOf, others } from '../core/games.js';
-import { portrait, lift, chibi, eraNow } from './art.js';
+import { portrait, chibi, eraNow } from './art.js';
 import { model } from './book.js';
 import { paint } from './scene.js';
 import { PLACE, NIGHT } from './backs.js';
@@ -54,7 +54,7 @@ export function start(root, { x, s, B, bank, cast, calm = false, onDone, onHint,
       quip?.remove(); const d = el(`<p class="quip" aria-hidden="true">${esc(t)}</p>`), free = ['dig', 'stone', 'patrol', 'map'].includes(x.game) || (stage.clientHeight < 420 && ['climb', 'arrow', 'gate'].includes(x.game)) || !stage.querySelector('.hero,.me,.walk6,.rider,.opmate'), ask = $('.ask', root), F = free ? ask : $('.field', root); /* 놀이판에 빈자리가 없으면 문제 쪽 얼굴 곁에서 말한다 */ F.append(d); d.classList.toggle('mugq', free); if (free) { quip = d; c.after(1.9, () => d.remove()); return; } quip = d; let left = 1.9; const put = () => { const f = F.getBoundingClientRect(), a = [...stage.querySelectorAll('.hero,.me,.walk6,.rider,.opmate')].find((e) => e.offsetWidth)?.getBoundingClientRect(); let l = 8, t2 = 8; d.classList.toggle('up', !a); if (a) { l = a.left + a.width / 2 - f.left - d.offsetWidth / 2; t2 = a.top - f.top - d.offsetHeight - 12; const side = t2 < 2 || ['catch', 'belt', 'fire'].includes(x.game); /* 머리 위로 글이 지나가는 놀이에서는 몸 옆에 띄운다 */ d.classList.toggle('side', side); if (side) { const r = a.right - f.left + 10, L = a.left - f.left - 14, R = f.width - r - 4; d.style.maxWidth = Math.max(112, L, R) + 'px'; l = R >= L ? r : L - d.offsetWidth + 4; t2 = a.top - f.top + (t2 < 2 ? 6 : a.height - d.offsetHeight); } } d.style.transform = `translate(${Math.round(Math.max(4, Math.min(f.width - d.offsetWidth - 4, l)))}px,${Math.round(Math.max(4, Math.min(f.height - d.offsetHeight - 4, t2)))}px)`; }; put();
       const off = loop((dt) => { left -= dt; if (left <= 0 || !d.isConnected) { off(); d.remove(); } else if (!c.dead) put(); }); offs.push(off);
     },
-    cheer() { for (const e of stage.querySelectorAll('.hero:not([data-keep]),.rider .chibi-box,.opmate:not([data-keep])')) { e.innerHTML = lift(s.mate); c.after(0.8, () => { if (e.isConnected) e.innerHTML = chibi(s.mate); }); } }, key: (fn) => keys.push(fn), resize: (fn) => subs.push(fn),
+    cheer() { for (const e of stage.querySelectorAll('.hero:not([data-keep]),.rider .chibi-box,.opmate:not([data-keep])')) { e.innerHTML = portrait(s.mate, { cls: 'chibi', mood: 6 }); const g = e.firstElementChild; /* 원래 그림 그대로 활짝 웃으며 두 번 뛴다 */ anim(g, [['none', 0], ['scale(1.08,.88)', 0.12], ['translateY(-26%) scale(.95,1.06)', 0.32], ['scale(1.08,.9)', 0.54], ['translateY(-12%)', 0.74], ['none', 1]].map(([transform, offset]) => ({ transform, offset })), 700, { fill: 'none' }); c.after(0.8, () => { if (e.isConnected) e.innerHTML = chibi(s.mate); }); } }, key: (fn) => keys.push(fn), resize: (fn) => subs.push(fn),
     done(a) { if (finished || c.dead) return; finished = true; stop(); onDone(a); },
     kill() { c.dead = true; thaw?.(); offs.forEach((f) => f()); removeEventListener('keydown', onKey); ro.disconnect(); },
   };

@@ -1,5 +1,6 @@
 {
  "red": {
+  "hair": ["#ea2a34", "#ff9a3c", 1, 236, 164],
   "enter": "step",
   "pace": 30,
   "name": "베라",
@@ -141,6 +142,7 @@
   ]
  },
  "blue": {
+  "hair": ["#2c42cc", "#5aa0f0", 0],
   "enter": "glide",
   "pace": 24,
   "name": "아일라",
@@ -283,6 +285,7 @@
   ]
  },
  "yellow": {
+  "hair": ["#fccc30", "#fce46c", 0, 226, 166],
   "enter": "hop",
   "pace": 36,
   "name": "츠바키",
@@ -424,6 +427,7 @@
   ]
  },
  "first": {
+  "hair": ["#ccf59c", "#f2ffe4", 0],
   "enter": "walk",
   "pace": 28,
   "name": "하루카",
@@ -565,6 +569,7 @@
   ]
  },
  "lift": {
+  "hair": ["#fccc70", "#e8a640", 1, 160, 152],
   "enter": "crane",
   "pace": 26,
   "name": "로제타",
@@ -707,6 +712,7 @@
   ]
  },
  "fire": {
+  "hair": ["#fc843c", "#e0682c", 0, 236, 160, 1],
   "enter": "drop",
   "pace": 38,
   "name": "카렌",
@@ -849,6 +855,7 @@
   ]
  },
  "fall": {
+  "hair": ["#3c3c78", "#5a46b0", 0, 212, 158],
   "enter": "swing",
   "pace": 27,
   "name": "미나토",
@@ -990,6 +997,7 @@
   ]
  },
  "lock": {
+  "hair": ["#cccce4", "#54546c", 0],
   "enter": "march",
   "pace": 24,
   "name": "에델",
@@ -1132,6 +1140,7 @@
   ]
  },
  "noise": {
+  "hair": ["#8accfc", "#c4e8ff", 1, 214, 156],
   "enter": "mist",
   "pace": 15,
   "name": "유키네",
@@ -1274,6 +1283,7 @@
   ]
  },
  "mach": {
+  "hair": ["#4ccab4", "#ffe04a", 1, 164, 166],
   "enter": "roll",
   "pace": 33,
   "name": "릿카",
@@ -1416,6 +1426,7 @@
   ]
  },
  "teach": {
+  "hair": ["#e0c8fc", "#b48ae0", 0, 212, 154],
   "enter": "walk",
   "pace": 28,
   "name": "세리나",
@@ -1558,6 +1569,7 @@
   ]
  },
  "exit": {
+  "hair": ["#fc9cb4", "#f0688a", 0, 222, 208],
   "enter": "dash",
   "pace": 42,
   "name": "사야",
@@ -1700,6 +1712,7 @@
   ]
  },
  "gas": {
+  "hair": ["#cce4e8", "#9fe0dc", 1],
   "enter": "rise",
   "pace": 22,
   "name": "스이렌",
@@ -1841,6 +1854,7 @@
   ]
  },
  "chem": {
+  "hair": ["#e8cce8", "#f06ab4", 1],
   "enter": "peek",
   "pace": 27,
   "name": "모모세",
@@ -1982,6 +1996,7 @@
   ]
  },
  "mask": {
+  "hair": ["#c8e466", "#9cc040", 0, 212, 190],
   "enter": "veil",
   "pace": 22,
   "name": "린네",
@@ -2124,6 +2139,7 @@
   ]
  },
  "heat": {
+  "hair": ["#fcb87c", "#f08a50", 1, 234, 188],
   "enter": "sway",
   "pace": 25,
   "name": "나츠미",
@@ -2266,6 +2282,7 @@
   ]
  },
  "elec": {
+  "hair": ["#6c30b0", "#9a5ae0", 1, 234, 182],
   "enter": "bolt",
   "pace": 20,
   "name": "시즈나",
@@ -2407,6 +2424,7 @@
   ]
  },
  "risk": {
+  "hair": ["#245450", "#1f9a5a", 1, 224, 192],
   "enter": "sneak",
   "pace": 30,
   "name": "미도리",
