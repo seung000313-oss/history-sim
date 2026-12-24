@@ -146,3 +146,5 @@
 .done li .lnk{display:inline-flex;width:auto;padding:0;border:0}
 @media (max-height:480px) and (min-width:560px){.quip.mugq{left:12px;top:auto;bottom:12px;max-width:calc(100% - 24px)}.quip.mugq::after{display:none}}
 @media (min-width:900px) and (min-height:600px){.quip.mugq{left:136px}}
+/* 위험 예고(텔레그래프). 맞고 틀림과 상관없이 모두 같은 신호를 준다 */
+.shade9{position:absolute;width:30%;height:10px;margin-left:-15%;border-radius:50%;background:#1b1a3a;opacity:0;pointer-events:none}.cart.warn9{z-index:5}.cart.warn9::after{content:"!";position:absolute;right:-6px;top:-14px;width:18px;z-index:5;padding:0 0 1px;background:var(--red);color:#fff;font:700 .8125rem/1.3 var(--head);text-align:center;animation:warn9 .24s ease-in-out infinite alternate}@keyframes warn9{to{transform:translateY(-4px)}}.ember.soon9 span{display:block;animation:soon9 .36s ease-in-out infinite alternate}@keyframes soon9{to{transform:translateY(-3px) scale(1.04)}}

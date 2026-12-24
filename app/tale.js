@@ -1,8 +1,10 @@
 // 이야기 화면과 다시 보기. 메인 스토리는 대화, 캐릭터 스토리는 그 인물이 서 있는 짧은 글이다
-import { $, $$, el, esc, icon, live, top } from './ui.js';
+import { $, $$, el, esc, icon, live, top, loop, anim, still, PACE } from './ui.js';
+import { air, AIR, backdrop, flash, quake } from './stagefx.js';
+import { CG } from './cg.js';
+import { hold } from './audio.js';
 import { portrait, setEra, eraNow } from './art.js';
 import { pixel, paint } from './scene.js';
-import { back } from './backs.js';
 import { bondLevel } from '../core/bond.js';
 import { owned, findSub } from '../core/stage.js';
 import { tellable } from '../core/story.js';
@@ -14,23 +16,37 @@ function room(full, night) { // 복구실. 책장에는 되찾은 시대만큼 �
   o += `<circle cx="234" cy="92" r="15" fill="none" stroke="#c99a3a" stroke-width="4"/>` + r(232, 78, 4, 28, '#c99a3a') + r(220, 90, 28, 4, '#c99a3a') + (night ? r(0, 0, 360, 240, '#141a44" opacity=".42') + r(172, 4, 16, 6, '#ffe9a0') + '<path d="M172 10L96 168H264L188 10Z" fill="#ffe9a0" opacity=".16"/>' : r(178, 0, 4, 6, '#454c66') + r(168, 6, 24, 6, '#fff3c4'));
   return `<svg viewBox="0 0 360 240">${o}</svg>`;
 }
-export function tell(root, { cast, list, sfx, onEnd }) { // 장면을 차례로 보여 준다. 건너뛰면 남은 장면까지 끝난다
-  $('.tale', root)?.remove(); const was = eraNow(), box = el(`<div class="tale" role="dialog" aria-modal="true" aria-label="이야기"><div class="set8"></div><header><p></p><button class="btn sm" data-k="skip">건너뛰기</button></header><div class="folk8"></div><div class="say8"><b></b><p></p><button class="btn pri" data-k="next">다음</button></div></div>`), folk = $('.folk8', box); let i = 0, k = 0, on = [], done = false;
-  const end = () => { if (done) return; done = true; setEra(was); box.remove(); onEnd(); };
-  const scene = () => { const x = list[i]; on = x.who ? [x.who] : []; folk.innerHTML = ''; $('header p', box).innerHTML = `<small>${esc(x.tag)}</small>${esc(x.t)}`; $('.set8', box).innerHTML = pixel(`tale${x.full ?? x.era}${x.place}${x.night ? 1 : 0}`, x.place === 'room' ? room(x.full, !!x.night) : back(x.era || 6, x.place, { night: !!x.night }), 360, 240, 'px'); paint(box); };
+const ACTS = { // 표정에 따라 몸도 움직인다. 큰 동작 앞에는 웅크리는 예비 동작을 넣는다
+  1: [['none'], ['translateX(-5px)'], ['translateX(5px)'], ['translateX(-3px)'], ['none']], 2: [['none'], ['scale(1.05,.93)'], ['translateY(-14px) scale(.98,1.04)'], ['none']], 4: [['none'], ['rotate(-2deg)'], ['rotate(2deg)'], ['none']], 5: [['none'], ['rotate(-4deg) translateY(-4px)'], ['none']], 6: [['none'], ['scale(1.06,.92)'], ['translateY(-22px) scale(.97,1.05)'], ['scale(1.04,.96)'], ['translateY(-10px)'], ['none']] };
+export function tell(root, { cast, list, sfx, onEnd }) { // 장면을 차례로 보여 준다. 건너뛰면 남은 장면까지 끝난다. 대사의 넷째 칸은 연출 지시다
+  $('.tale', root)?.remove(); const was = eraNow(), box = el(`<div class="tale" role="dialog" aria-modal="true" aria-label="이야기"><div class="cam8"><div class="set8"></div><div class="folk8"></div></div><header><p></p><button class="btn sm" data-k="skip">건너뛰기</button></header><div class="say8"><b></b><p></p><button class="btn pri" data-k="next">다음</button></div></div>`), cam = $('.cam8', box), folk = $('.folk8', box), p = $('.say8 p', box); let i = 0, k = 0, on = [], done = false, spot = null, stopAir = () => {}, typing = null;
+  const end = () => { if (done) return; done = true; typing?.(); stopAir(); hold(false); setEra(was); box.remove(); onEnd(); };
+  const weather = (kind) => { stopAir(); stopAir = air(cam, kind, { n: kind === 'rain' ? 46 : kind === 'snow' ? 34 : kind === 'confetti' ? 40 : 16 }); };
+  const stage = (html, cls = '') => { // 앞 그림 위에 새 그림이 겹치며 바뀐다(디졸브)
+    const old = $('.set8', box), now = el(`<div class="set8 ${cls}"></div>`); now.innerHTML = html; old.before(now); if (old.firstElementChild) anim(old, [{ opacity: 1 }, { opacity: 0 }], 700).then(() => old.remove()); else old.remove(); paint(now);
+  };
+  const place = (full) => { const { place: P, era, night } = spot; stage(P === 'room' ? pixel(`room${full}${night ? 'n' : ''}`, room(full, night), 360, 240, 'px ly hill') : backdrop(era || 6, P, { night })); weather(spot.air ?? AIR(era || 6, P, night)); };
+  const scene = () => { const x = list[i]; on = x.who ? [x.who] : []; folk.innerHTML = ''; cam.className = 'cam8'; box.classList.remove('cg8'); spot = { place: x.place, era: x.era, night: !!x.night, air: x.air }; $('header p', box).innerHTML = `<small>${esc(x.tag)}</small>${esc(x.t)}`; place(x.full); if (i) flash(cam, { color: '#0c0d1c', top: 1 }); };
+  const CUE = { white: (n) => flash(cam, { times: Number(n) || 1 }), black: () => flash(cam, { color: '#0c0d1c', top: 1 }), shake: () => quake(cam, 7, 340), zoom: () => cam.classList.add('near8'), wide: () => cam.classList.remove('near8'), up: () => anim($('.set8', box), [{ transform: 'translateY(9%)' }, { transform: 'none' }], 2600, { fill: 'none', easing: 'ease-in-out' }), pan: () => anim($('.set8', box), [{ transform: 'translateX(9%)' }, { transform: 'none' }], 3000, { fill: 'none', easing: 'ease-in-out' }), sfx: (n) => sfx(n), air: (n) => weather(n), night: () => { spot.night = true; spot.air = undefined; place(list[i].full); }, set: (P, e) => { Object.assign(spot, { place: P, era: Number(e), night: false, air: undefined }); place(0); }, cg: (n) => { box.classList.add('cg8'); stage(pixel(`cg${n}`, CG[n](cast), 360, 240, 'px'), `cgin cg-${n}`); stopAir(); } };
   const draw = () => { // 최근에 말한 세 사람까지 남기고, 지금 말하는 사람만 밝게 둔다
-    const x = list[i], [w, t, m] = x.l[k], hid = w[0] === '?', who = w === '-' ? null : w.replace('?', ''); setEra(x.era === 6 ? 0 : x.era);
-    if (who && !on.includes(who)) { if (on.length > 2) { const last = x.l.slice(0, k).map((l) => l[0].replace('?', '')), out = [...on].sort((a, b) => last.lastIndexOf(a) - last.lastIndexOf(b))[0]; on = on.map((v) => (v === out ? who : v)); } else on.push(who); }
-    folk.innerHTML = on.map((v) => `<div class="${v === who || x.who ? 'on' : ''}${v === who && hid ? ' hid' : ''}">${portrait(v, { mood: v === who ? m : 3, name: v === who && !hid ? cast[v].name : '' })}</div>`).join(''); setEra(was);
-    const name = hid ? '???' : who ? cast[who].name : ''; $('.say8 b', box).textContent = name; $('.say8', box).classList.toggle('nar', !who); const p = $('.say8 p', box); p.textContent = t; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; live(name ? `${name}: ${t}` : t);
+    typing?.(); const x = list[i], [w, t, m, q = ''] = x.l[k], hid = w[0] === '?', who = w === '-' ? null : w.replace('?', ''), cues = q.split(' ').filter(Boolean).map((v) => v.split(':')); setEra(x.era === 6 ? 0 : x.era);
+    if (box.classList.contains('cg8') && !cues.some(([n]) => n === 'cg')) { box.classList.remove('cg8'); place(x.full); } let fresh = !!who && !on.includes(who);
+    if (fresh) { if (on.length > 2) { const last = x.l.slice(0, k).map((l) => l[0].replace('?', '')), out = [...on].sort((a, b) => last.lastIndexOf(a) - last.lastIndexOf(b))[0]; on = on.map((v) => (v === out ? who : v)); const e = $(`[data-w="${out}"]`, folk); if (e) { const g = e.cloneNode(true); g.className = 'gone8'; g.style.left = e.offsetLeft + 'px'; g.style.width = e.offsetWidth + 'px'; folk.append(g); anim(g, [{ opacity: 0.8 }, { opacity: 0 }], 360).then(() => g.remove()); e.remove(); } } else on.push(who); }
+    for (const [n, v] of on.entries()) { // 바뀐 사람만 다시 그려 앞의 움직임이 끊기지 않게 한다
+      let e = $(`[data-w="${v}"]`, folk); const born = !e, talk = v === who, look = talk ? m || 3 : 3; if (born) { e = el(`<div data-w="${v}"><span></span></div>`); folk.append(e); } e.style.order = n; const seen = e.dataset.look, unveil = talk && !hid && (e.classList.contains('hid') || (born && x.join === v && x.l.slice(0, k).every((l) => l[0] !== v))); e.className = `${talk || x.who ? 'on' : ''}${talk && hid ? ' hid' : ''}`; if (seen !== `${look}`) { e.firstElementChild.innerHTML = portrait(v, { mood: look }); e.dataset.look = look; }
+      const g = $('svg', e); if (talk && !hid) { g.setAttribute('role', 'img'); g.setAttribute('aria-label', cast[v].name); g.removeAttribute('aria-hidden'); } else { g.removeAttribute('role'); g.removeAttribute('aria-label'); g.setAttribute('aria-hidden', 'true'); }
+      if (still()) continue; if (born) e.classList.add('in-' + (hid && talk ? 'mist' : cast[v].enter)); if (unveil) { e.classList.add('unveil'); if (cast[v].enter === 'bolt') flash(cam, { times: 2 }); } if (born && cast[v].enter === 'drop') setTimeout(() => quake(cam, 6), 260 / PACE); if (talk && !born && ACTS[m]) anim(e.firstElementChild, ACTS[m].map(([v2]) => ({ transform: v2 })), m === 4 ? 900 : 420, { fill: 'none', easing: 'ease-in-out' });
+    } setEra(was);
+    const name = hid ? '???' : who ? cast[who].name : ''; $('.say8 b', box).textContent = name; $('.say8', box).classList.toggle('nar', !who); live(name ? `${name}: ${t}` : t); for (const [n, ...a] of cues) CUE[n]?.(...a);
+    p.innerHTML = '<span></span><i></i>'; const [a, b] = p.children; b.textContent = t; const pace = (hid ? 20 : who ? cast[who].pace : 34) * (cues.some(([n]) => n === 'slow') ? 0.6 : 1); let n = 0; const fin = () => { off(); typing = null; p.textContent = t; }, off = loop((dt) => { n += dt * pace; const c = Math.floor(n); if (c >= t.length) return fin(); a.textContent = t.slice(0, c); b.textContent = t.slice(c); }); typing = fin; if (still()) fin(); // 타자기 효과. 남은 글은 안 보이게 두어 줄이 밀리지 않는다
     $('[data-k=next]', box).textContent = i === list.length - 1 && k === x.l.length - 1 ? '닫기' : '다음';
   };
-  const next = () => { if (done) return; sfx('tap'); if (++k >= list[i].l.length) { k = 0; if (++i >= list.length) return end(); scene(); } draw(); };
+  const next = () => { if (done) return; if (typing) return typing(); sfx('tap'); if (++k >= list[i].l.length) { k = 0; if (++i >= list.length) return end(); scene(); } draw(); }; // 찍는 중에 누르면 글을 다 보여 주고, 한 번 더 누르면 넘어간다
   box.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('[data-k=skip]')) return end(); next(); });
   box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); end(); } if (e.key === 'Tab') { e.preventDefault(); const b = $$('button', box); b[document.activeElement === b[1] ? 0 : 1].focus(); } });
-  root.append(box); scene(); draw(); $('[data-k=next]', box).focus({ preventScroll: true });
+  root.append(box); hold(true); scene(); draw(); $('[data-k=next]', box).focus({ preventScroll: true });
 }
-export const main = (B, x) => ({ ...x, full: x.id === 'start' ? 0 : ['6-6', 'end'].includes(x.id) ? 6 : x.era - 1, night: x.id === 'start' || x.id === 'end' || (x.era === 5 && !['hall', 'room'].includes(x.place)), tag: x.id === 'start' ? '프롤로그' : x.id === 'end' ? '에필로그' : `${B.stages[x.era - 1].name}${x.id.includes(':') ? '' : ` ${x.id}`}` });
+export const main = (B, x) => ({ ...x, join: findSub(B, x.id)?.mate, full: x.id === 'start' ? 0 : ['6-6', 'end'].includes(x.id) ? 6 : x.era - 1, night: !!x.night || x.id === 'start' || x.id === 'end' || (x.era === 5 && !['hall', 'room'].includes(x.place)), tag: x.id === 'start' ? '프롤로그' : x.id === 'end' ? '에필로그' : `${B.stages[x.era - 1].name}${x.id.includes(':') ? '' : ` ${x.id}`}` });
 export function mine(D, id) { // 'ep:인물:번호'를 장면으로 바꾼다
   const [, who, n] = id.split(':'), p = D.cast[who], e = p?.ep[n]; if (!e) return null; const u = D.B.stages.flatMap((s) => s.subs).find((s) => s.mate === who); return { id, who, era: u ? Number(u.id[0]) : 0, place: 'room', full: 6, t: e[0], tag: `${p.name} ${Number(n) + 1}화`, l: e[1].map((t) => ['-', t]) };
 }

@@ -4,7 +4,7 @@ import { newRun, choose, answer, advance, round, hint, useSkill, coop, faceOf } 
 import { bondLevel } from '../core/bond.js';
 import { findSub, owned, nextSub, stageOpen, subOpen, settle, pairOf, crewSize, wear, takeSuit, hasSuit } from '../core/stage.js';
 import { empty } from '../core/save.js';
-import { portrait, chibi, setCast, setEra, setWorn } from './art.js';
+import { portrait, chibi, setCast, setEra, setWorn, eraNow } from './art.js';
 import { paint } from './scene.js';
 import * as K from './book.js';
 import * as P from './play.js';
@@ -15,7 +15,7 @@ import * as T from './tale.js';
 import { due, told } from '../core/story.js';
 import { shelf } from '../core/past.js';
 import { unlock as openLock } from './lock.js';
-import { sfx, setSound, unlock } from './audio.js';
+import { sfx, setSound, setMusic, setTune, unlock } from './audio.js';
 
 const app = $('#app'), D = {}; let S, at = 'home', trail = [], line = 0, shown = 1, pick = [], after = null, offer = null, fresh = false, prompt = null; // prompt: 브라우저가 준 설치 창
 // fresh: 새 판을 내려받아 다시 열기만 하면 되는 상태
@@ -114,7 +114,7 @@ const ACT = {
   save: async () => { const r = await DB.copy(S); if (r.ok) return toast('저장했습니다. 이어하기 링크를 복사했습니다.'); if (at !== 'load') go('load'); const t = $('#code'); t.value = r.text; t.select(); $('#mvmsg').textContent = '저장했습니다. 이 창에서는 자동 복사가 막혀 있습니다. 위 링크를 길게 눌러 복사하십시오.'; },
   install: async () => { if (!prompt) return go('install'); const p = prompt; prompt = null; await p.prompt(); render(); },
   refresh: async () => { toast('새 판을 확인하고 있습니다.'); keep(); await Promise.race([newest(), new Promise((ok) => setTimeout(ok, 15000))]); location.reload(); },
-  import: () => restore($('#code').value), take: () => { S = offer; offer = null; setSound(S.set.sound); keep(); const n = Object.keys(S.log).length; shown = findSub(D.B, nextSub(D.B, S.star)).stage; go('home'); toast(`불러왔습니다. 만난 항목 ${n}개`); }, stay: () => { offer = null; $$('.cover', app).forEach((e) => e.remove()); if (document.body.dataset.phase === 'tale') render(); },
+  import: () => restore($('#code').value), take: () => { S = offer; offer = null; setSound(S.set.sound); setMusic(S.set.music); keep(); const n = Object.keys(S.log).length; shown = findSub(D.B, nextSub(D.B, S.star)).stage; go('home'); toast(`불러왔습니다. 만난 항목 ${n}개`); }, stay: () => { offer = null; $$('.cover', app).forEach((e) => e.remove()); if (document.body.dataset.phase === 'tale') render(); },
   wipe: (b) => { if (b.dataset.sure) { S = empty(D.B); keep(); b.textContent = '지웠습니다'; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지워집니다'; } },
 };
 function suit(v) { // 옷장: 동료 고르기, 가진 옷 입기, 없는 옷 입혀 보기, 받기
@@ -137,14 +137,14 @@ document.addEventListener('click', (e) => {
 });
 app.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.plot')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 app.addEventListener('input', (e) => { G.typed(e.target); if (e.target.id === 'find') { const h = K.find(D, S, e.target.value); $('#found').innerHTML = h; $('#shelf').hidden = !!h; } });
-app.addEventListener('change', (e) => { G.chosen(e.target); const k = e.target.dataset?.set; if (e.target.matches?.('[data-open]')) { S.star = { ...S.star }; if (e.target.checked) S.star.open = true; else delete S.star.open; keep(); toast(e.target.checked ? '모든 시대를 열었습니다.' : '별로 여는 방식으로 돌아왔습니다.'); } if (k) { S.set = { ...S.set, [k]: e.target.checked }; setSound(S.set.sound); unlock(); keep(); } });
+app.addEventListener('change', (e) => { G.chosen(e.target); const k = e.target.dataset?.set; if (e.target.matches?.('[data-open]')) { S.star = { ...S.star }; if (e.target.checked) S.star.open = true; else delete S.star.open; keep(); toast(e.target.checked ? '모든 시대를 열었습니다.' : '별로 여는 방식으로 돌아왔습니다.'); } if (k) { S.set = { ...S.set, [k]: e.target.checked }; setSound(S.set.sound); setMusic(S.set.music); unlock(); keep(); } });
 addEventListener('pointerdown', unlock, { passive: true });
 addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') ?? ''; if (/#s=[zj]/.test(t) && S) { e.preventDefault(); restore(t); } }); // 어느 화면에서든 링크를 붙여 넣으면 복구한다
 const fromLink = async () => { const h = location.hash; if (!h.startsWith('#s=')) return false; history.replaceState(history.state, '', location.pathname + location.search); return restore(h); };
 addEventListener('hashchange', fromLink);
 try {
   const lock = document.body.dataset.lock, [cast, balance, stages, skins, map, story] = await Promise.all(['cast', 'balance', 'stages', 'skins', 'map', 'story'].map(load)), [bank, old] = lock ? await openLock(app, lock, ['bank', 'past']) : await Promise.all(['bank', 'past'].map(load)), B = { ...balance, stages, story, past: shelf(old) }; Object.assign(D, { bank: index(bank, B.past), cast, B }); setCast(cast, skins); setWorn(() => S?.wear ?? {}); P.setLand(map);
-  S = await DB.boot(D); setSound(S.set.sound); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = findSub(B, nextSub(B, S.star)).stage; let was = ''; try { was = sessionStorage.getItem('history-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
+  S = await DB.boot(D); setSound(S.set.sound); setMusic(S.set.music); setTune(eraNow); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = findSub(B, nextSub(B, S.star)).stage; let was = ''; try { was = sessionStorage.getItem('history-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
   home(); if (!(await fromLink())) { if (was === 'run' && S.run) ACT.resume(); } // 화면이 저절로 새로고침돼도 하던 문제로 돌아온다
   if ('serviceWorker' in navigator && document.body.dataset.build && location.protocol === 'https:' && !/claude/.test(location.hostname)) watch(navigator.serviceWorker);
 } catch (e) { console.error(e); app.innerHTML = '<p class="boot">자료를 불러오지 못했습니다. 새로고침해 주십시오.</p>'; }

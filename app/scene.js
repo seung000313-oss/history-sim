@@ -4,7 +4,7 @@ const art = new Map(), done = new Map();
 export const pixel = (key, svg, w, h, cls) => { art.set(key, svg); return `<canvas class="${cls}" data-art="${key}" width="${w}" height="${h}" aria-hidden="true"></canvas>`; };
 export function paint(root) { // 화면에 붙은 뒤 한 번 부른다
   for (const c of root.querySelectorAll('[data-art]')) { const svg = art.get(c.dataset.art).replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width="${c.width}" height="${c.height}"`), put = (im) => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); c.dataset.ok = 1; };
-    const old = done.get(svg); if (old) { put(old); continue; } const im = new Image(); im.onload = () => { done.set(svg, im); if (done.size > 24) done.delete(done.keys().next().value); put(im); }; im.onerror = () => { c.outerHTML = art.get(c.dataset.art).replace('<svg', `<svg class="${c.className}"`); }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
+    const old = done.get(svg); if (old) { put(old); continue; } const im = new Image(); im.onload = () => { done.set(svg, im); if (done.size > 64) done.delete(done.keys().next().value); put(im); }; im.onerror = () => { c.outerHTML = art.get(c.dataset.art).replace('<svg', `<svg class="${c.className}"`); }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
 }
 const U = 7, V = 4.1;
 export const pt = (x, y, z = 0) => [Math.round(((x - y) * U) * 10) / 10, Math.round(((x + y) * V - z * U) * 10) / 10], poly = (p, f, o = '') => `<polygon points="${p.map((q) => q.join(',')).join(' ')}" fill="${f}" ${o}/>`;
