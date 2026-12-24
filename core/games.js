@@ -86,7 +86,7 @@ const veil = (y) => `${Math.floor(y / 10)}◯년`, right = (x) => x.opts.find((o
 export function hintOf(bank, x) { // 귀띔. 답을 다 보여 주지 않는다
   const q = bank.byId.get(x.id), good = (l) => `맞는 것 하나: ${l.find((o) => o.ok).t}`;
   switch (x.game) {
-    case 'climb': return `1층의 답은 ${x.steps[0].opts.findIndex((o) => o.ok) + 1}번째 돌`; case 'gate': return x.steps.map((s) => chosung(right(s).t)).join(', '); case 'safe': return x.dials.map((s) => chosung(right(s).t)).join(', ');
+    case 'climb': return `첫 문제의 답은 ${x.steps[0].opts.findIndex((o) => o.ok) + 1}번째 돌`; case 'gate': return x.steps.map((s) => chosung(right(s).t)).join(', '); case 'safe': return x.dials.map((s) => chosung(right(s).t)).join(', ');
     case 'catch': case 'belt': case 'fire': case 'patrol': case 'pot': return good(x.items); case 'flash': return `섞인 쪽지의 주인은 ${chosung(bank.byId.get(x.items.find((o) => !o.ok).who).n)}`;
     case 'wire': return `${x.left[0]}: ${x.right.find((o) => o.i === 0).t}`; case 'flip': return `${q.n}: ${x.cards.find((o) => o.who === x.id && o.k === 'c').t}`; case 'recall': return `사라진 명패의 첫소리 ${chosung(q.n)}`;
     case 'stone': case 'tower': return `가장 이른 것: ${firstOf(x)}`; case 'gauge': case 'year': return veil(yearOf(q)); case 'slot': case 'guest': return q.t || ERA[era(q)]; case 'map': return `첫소리 ${chosung(q.map[2])}`;

@@ -11,27 +11,36 @@ export function burst(G, [x, y], colors, n = 10, far = 60) { // 조각, 먼지, 
 }
 const STONE = ['#8f8a7c', '#c9c6bb', '#6c6a63'], ROOF = ['#56627a', '#7d8aa3', '#3f485c'], DUST = ['#e6d9b8', '#cdbb8e'], WATER = ['#dff1fa', '#8cc3e0', '#fff'], FIRE = ['#ffb03a', '#e2562c', '#ffe08a'];
 
-VIEW.climb = (host, x, c) => { // 발판을 골라 뛰어오른다. 틀리면 발판이 무너지고 그물이 받아 준다
-  const picks = []; let i = 0, busy = false, timer;
-  host.innerHTML = `<div class="g-climb"><div class="poles"></div><div class="keep" aria-hidden="true"><i></i></div><p class="cue"></p><div class="planks"></div><div class="net"></div><div class="base"></div><div class="hero">${chibi(c.mate)}</div><ol class="floors" aria-hidden="true">${x.steps.map(() => '<li></li>').join('')}</ol></div>`;
-  const hero = $('.hero', host), planks = $('.planks', host), poles = $('.poles', host), floors = $$('.floors li', host);
+VIEW.climb = (host, x, c) => { // 돌을 밟고 한 층씩 오른다. 밟은 돌에 그대로 서고 화면이 따라 올라간다. 틀리면 돌이 무너져 1층이나 태초마을로 떨어진다
+  const picks = [], n = x.steps.length, ledge = []; let i = 0, at = 0, busy = false, timer; // at은 지금 선 층. 0은 땅이다. 채점은 고른 돌만 본다
+  host.innerHTML = `<div class="g-climb" style="--n9:${n}"><div class="world9"><div class="keep" aria-hidden="true"><i></i></div><div class="poles"></div><div class="planks"></div><div class="net"></div><div class="base"><b>태초마을</b></div><div class="hero" style="left:50%">${chibi(c.mate)}</div></div><p class="cue" role="status"></p><ol class="floors" aria-hidden="true">${x.steps.map(() => '<li></li>').join('')}</ol></div>`;
+  const G = host.firstElementChild, world = $('.world9', host), hero = $('.hero', host), planks = $('.planks', host), floors = $$('.floors li', host), cue = $('.cue', host), sky = host.closest('.field')?.querySelector('.scene3'), cam = (l) => `translateY(calc(var(--R)*${l}))`;
+  const put = (l, x9) => { const a = [hero.offsetLeft, hero.offsetTop]; hero.style.left = x9 + '%'; hero.style.setProperty('--L', l); return [a[0] - hero.offsetLeft, a[1] - hero.offsetTop]; }; // 새 자리에 두고 옛 자리까지의 거리를 돌려준다
+  const look = (l, ms, wait = 0, ease = 'cubic-bezier(.4,0,.3,1)') => { const from = world.style.transform || cam(0); world.style.transform = cam(l); host.dataset.at = l; sky?.style.setProperty('--rise', l); return anim(world, [{ transform: from }, { transform: from, offset: wait / (ms + wait), easing: ease }, { transform: cam(l) }], ms + wait, { fill: 'none', easing: 'linear' }); };
   const show = () => {
-    const s = x.steps[i]; busy = false; $('.cue', host).textContent = s.cue; host.dataset.step = i;
+    const s = x.steps[i]; busy = false; cue.textContent = `${at + 1}층으로 · ${i + 1}/${n}`; host.dataset.step = i; planks.style.setProperty('--L', at + 1);
     planks.innerHTML = s.opts.map((o, k) => `<button class="plank" data-k="${k}"><span>${esc(o.t)}</span></button>`).join(''); planks.style.setProperty('--n', s.opts.length);
-    anim(planks, [{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); hero.getAnimations().forEach((a) => a.cancel());
-    timer = c.bar(x.sec + (i ? 0 : c.read), () => pick(-1));
+    anim(planks, [{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); timer = c.bar(x.sec + (i ? 0 : c.read), () => pick(-1));
+  };
+  const crumble = (e) => { const [X, Y] = mid(e, G); if (Y < G.clientHeight + 40) burst(G, [X, Y], STONE, 12); anim(e, [{ transform: 'none' }, { transform: 'translateY(16px) rotate(9deg)', offset: 0.25 }, { transform: 'translateY(420px) rotate(80deg)', opacity: 0 }], 700, { easing: 'ease-in' }).then(() => { if (e.classList.contains('ledge')) e.remove(); }); };
+  const fall = async () => { // 처음 층에서는 땅으로, 그 위에서는 1층과 태초마을 가운데 하나로 떨어진다
+    const to = at && Math.random() < 0.5 ? 1 : 0, drop = at - to, ms = 950 + drop * 260; while (ledge.length > to) crumble(ledge.pop()); cue.textContent = to ? '1층으로 떨어졌습니다' : '태초마을로 떨어졌습니다'; c.sfx('low');
+    const [dx, dy] = put(to, to ? ledge[0].x9 : 50); look(to, ms * 0.55, ms * 0.2, 'ease-in'); at = to;
+    await anim(hero, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx}px,${dy}px) rotate(-10deg)`, offset: 0.2, easing: 'ease-in' }, { transform: `translate(${dx * 0.2}px,${to ? 0 : 14}px) rotate(${drop ? 384 : 24}deg)`, offset: 0.75, easing: 'ease-out' }, { transform: `translateY(-26px) rotate(${drop ? 360 : 0}deg)`, offset: 0.88, easing: 'ease-in' }, { transform: `rotate(${drop ? 360 : 0}deg)` }], ms, { fill: 'none', easing: 'linear' });
+    if (c.dead) return; burst(G, mid(hero, G).map((v, k) => v + k * 44), to ? STONE : DUST, 10, 40); c.sfx('thud'); if (!to) anim($('.base b', host), [{ transform: 'none' }, { transform: 'rotate(-7deg)' }, { transform: 'rotate(5deg)' }, { transform: 'none' }], 420, { fill: 'none' });
   };
   const pick = async (k) => {
-    if (busy) return; busy = true; timer.stop(); picks[i] = k;
-    const s = x.steps[i], good = s.opts[k]?.ok, b = $$('.plank', host), right = b[s.opts.findIndex((o) => o.ok)], to = b[k] ?? null, H = hero.getBoundingClientRect(), at = (n) => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2 - H.left - H.width / 2, r.top - H.bottom + 6]; };
-    if (to) { c.sfx('hop'); const [dx, dy] = at(to); await anim(hero, [{ transform: 'none' }, { transform: 'scale(1.1,.84)', offset: 0.2 }, { transform: `translate(${dx * 0.6}px,${dy - 46}px) scale(.96,1.06)`, offset: 0.66 }, { transform: `translate(${dx}px,${dy}px)` }], 460, { easing: 'cubic-bezier(.3,.7,.5,1)' }); if (c.dead) return; }
-    if (good) { to.classList.add('ok'); c.sfx('good'); floors[i].className = 'ok'; c.face('happy'); } else {
-      c.sfx('bad'); c.face('hurt'); floors[i].className = 'no'; right.classList.add('ok');
-      if (to) { const [dx, dy] = at(to); to.classList.add('no'); burst(host.firstElementChild, mid(to, host.firstElementChild), STONE, 12); anim(to, [{ transform: 'none' }, { transform: 'translateY(16px) rotate(9deg)', offset: 0.25 }, { transform: 'translateY(420px) rotate(80deg)', opacity: 0 }], 700, { easing: 'ease-in' }); await anim(hero, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx}px,${dy}px) rotate(-10deg)`, offset: 0.2 }, { transform: `translate(${dx * 0.8}px,14px) rotate(24deg)`, offset: 0.7 }, { transform: `translate(${dx * 0.5}px,-26px) rotate(0)`, offset: 0.86 }, { transform: 'none' }], 1000, { easing: 'ease-in' }); }
-      await c.wait(0.7); if (c.dead) return;
+    if (busy) return; busy = true; timer.stop(); picks[i] = k; const s = x.steps[i], good = !!s.opts[k]?.ok, b = $$('.plank', host), to = b[k] ?? null; b.forEach((e) => { e.disabled = true; });
+    if (to) { c.sfx('hop'); const [dx, dy] = put(at + 1, (planks.offsetLeft + to.offsetLeft + to.offsetWidth / 2) * 100 / world.clientWidth); await anim(hero, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx}px,${dy}px) scale(1.1,.84)`, offset: 0.2 }, { transform: `translate(${dx * 0.4}px,-46px) scale(.96,1.06)`, offset: 0.66 }, { transform: 'none' }], 460, { fill: 'none', easing: 'cubic-bezier(.3,.7,.5,1)' }); if (c.dead) return; }
+    floors[i].className = good ? 'ok' : 'no'; c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt');
+    if (good) { // 밟은 돌은 벽에 남고, 화면이 한 층 올라간다
+      to.classList.add('ok'); const e = document.createElement('div'); e.className = 'plank ok ledge'; e.innerHTML = to.innerHTML; e.x9 = parseFloat(hero.style.left); e.style.cssText = `--L:${++at};left:${planks.offsetLeft + to.offsetLeft}px;width:${to.offsetWidth}px;height:${to.offsetHeight}px`; e.style.left = (planks.offsetLeft + to.offsetLeft) * 100 / world.clientWidth + '%'; e.style.width = to.offsetWidth * 100 / world.clientWidth + '%'; hero.before(e); ledge.push(e); to.style.visibility = 'hidden';
+      await c.wait(0.22); if (c.dead) return; anim(planks, [{ opacity: 1 }, { opacity: 0 }], 260); await look(at, 560); if (c.dead) return;
+    } else { // 금이 간 돌 위에서 잠깐 버티는 동안 맞는 돌을 보여 준다
+      b[s.opts.findIndex((o) => o.ok)].classList.add('ok'); if (to) { to.classList.add('no'); anim(to, [0, 3, -3, 3, -2, 0].map((v) => ({ transform: `translateX(${v}px)` })), 520, { fill: 'none' }); }
+      await c.wait(0.6); if (c.dead) return; if (to) crumble(to); if (to || at) { await fall(); if (c.dead) return; } await c.wait(0.45); if (c.dead) return;
     }
-    if (++i >= x.steps.length) { if (picks.every((k, n) => x.steps[n].opts[k]?.ok)) { host.firstElementChild.classList.add('top'); c.sfx('win2'); c.cheer(); await c.wait(0.9); } else await c.wait(0.35); return c.done(picks); }
-    if (good) { poles.style.setProperty('--up', i * 60 + 'px'); await anim(hero, [{ transform: getComputedStyle(hero).transform }, { transform: 'none' }], 300); if (c.dead) return; }
+    if (++i >= n) { if (at === n) { G.classList.add('top'); c.sfx('win2'); c.cheer(); await c.wait(1); } else await c.wait(0.3); return c.done(picks); }
     c.face('calm'); show();
   };
   planks.addEventListener('click', (e) => { const b = e.target.closest('.plank'); if (b) pick(Number(b.dataset.k)); }); show();
