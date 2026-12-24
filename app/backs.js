@@ -44,3 +44,8 @@ export function layers(era, place, { old = false, night = false } = {}) { // 뒤
   return out([['sky', r(0, 0, W, 60, a) + r(0, 60, W, 44, b) + r(0, 104, W, 136, c)], ['cloud', cloud], ['hill', hills(era)], ['near', o]]);
 }
 export const PLACE = { climb: 'field', crane: 'town', arrow: 'field', gate: 'town', catch: 'town', belt: 'river', fire: 'town', patrol: 'town', stone: 'river', guest: 'town', radio: 'field', pipe: 'river', dig: 'field', scale: 'town', year: 'town', tower: 'town' }, NIGHT = ['fire', 'patrol'];
+export function skyline(done) { // 시작 화면의 여섯 시대 건물. 아직 복구하지 못한 시대는 빛바랜 회색이다
+  const Y = 122, dull = (t) => t.replace(/#fff\b(?![0-9a-f])/g, '#ffffff').replace(/#[0-9a-f]{6}\b/g, (c) => { const v = [1, 3, 5].reduce((a, i) => a + parseInt(c.slice(i, i + 2), 16), 0) / 3; return '#' + [150, 142, 172].map((k) => Math.round(v * 0.35 + k * 0.6).toString(16).padStart(2, '0')).join(''); });
+  const set = [() => dolmen(24, Y) + hut(62, Y, 0.95), () => pagoda(108, Y, 5), () => palace(170, Y, 92), () => spire(238, Y) + pole(264, Y), () => brick(296, Y, 46, 42) + r(294, Y - 62, 2, 18, '#3f4654'), () => flats(326, Y, 20, 52, '#d9dde0') + seoul(358, Y) + flats(372, Y, 24, 38, '#c4ced6')];
+  return `<svg viewBox="0 0 400 130">${set.map((f, i) => [i, i < done ? f() : dull(f())]).sort((a, b) => a[0] - b[0]).map(([, o]) => o).join('')}<path d="M0 ${Y - 1}H400V130H0Z" fill="#6b5a3a"/></svg>`;
+}

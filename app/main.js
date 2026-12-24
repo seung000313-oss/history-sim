@@ -15,6 +15,7 @@ import * as T from './tale.js';
 import { due, told } from '../core/story.js';
 import { shelf } from '../core/past.js';
 import { unlock as openLock } from './lock.js';
+import { title } from './title.js';
 import { sfx, setSound, setMusic, setTune, unlock } from './audio.js';
 
 const app = $('#app'), D = {}; let S, at = 'home', trail = [], line = 0, shown = 1, pick = [], after = null, offer = null, fresh = false, prompt = null; // prompt: 브라우저가 준 설치 창
@@ -39,8 +40,12 @@ G.wire({ D, get S() { return S; }, get at() { return at; }, set(p) { S = { ...S,
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; if (['menu', 'install'].includes(at)) render(); }); addEventListener('appinstalled', () => { prompt = null; toast('홈 화면에 설치했습니다.'); });
 addEventListener('popstate', () => { if (at === 'home') return; back(); if (at !== 'home') history.pushState({ in: 1 }, ''); });
 
+function start() { // 시작 화면. 누르면 최근에 하던 시대의 지도가 나온다
+  const run = S.run?.sub, id = run || nextSub(D.B, S.star), u = findSub(D.B, id), n = D.B.stages.filter((s, i) => stageOpen(D.B, S.star, s.id + 1) || (i === D.B.stages.length - 1 && s.subs.every((v) => S.star[v.id]))).length;
+  at = 'title'; trail = []; phase('title'); $('#top').hidden = true; setEra(u.stage); title(app, { cast: D.cast, done: n, note: Object.keys(S.star).length || S.run ? `${D.B.stages[u.stage - 1].name} ${id}${run ? ' 하던 중' : ''}` : '첫 번째 이야기', sfx, onStart: () => home() });
+}
 function home(stay = false) {
-  if (fresh && !offer) { fresh = false; keep(); return location.reload(); }
+  if (fresh && !offer) { fresh = false; keep(); try { sessionStorage.setItem('history-sim:at', 'again'); } catch { /* 시작 화면이 한 번 더 나올 뿐이다 */ } return location.reload(); }
   P.stop(); phase('home'); at = 'home'; trail = []; const next = nextSub(D.B, S.star); if (S.run?.sub && !stay) shown = findSub(D.B, S.run.sub).stage; setEra(shown);
   app.innerHTML = U.home(D, S, shown, { mate: S.mate, line, next: subOpen(D.B, S.star, next) ? next : '1-1', failed: DB.failed, legal: LEGAL }); paint(app);
   const l = S.run || offer || location.hash.startsWith('#s=') ? [] : due(D.B, S); if (l.length) tale(l, () => home(true));
@@ -145,6 +150,7 @@ addEventListener('hashchange', fromLink);
 try {
   const lock = document.body.dataset.lock, [cast, balance, stages, skins, map, story] = await Promise.all(['cast', 'balance', 'stages', 'skins', 'map', 'story'].map(load)), [bank, old] = lock ? await openLock(app, lock, ['bank', 'past']) : await Promise.all(['bank', 'past'].map(load)), B = { ...balance, stages, story, past: shelf(old) }; Object.assign(D, { bank: index(bank, B.past), cast, B }); setCast(cast, skins); setWorn(() => S?.wear ?? {}); P.setLand(map);
   S = await DB.boot(D); setSound(S.set.sound); setMusic(S.set.music); setTune(eraNow); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = findSub(B, nextSub(B, S.star)).stage; let was = ''; try { was = sessionStorage.getItem('history-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
-  home(); if (!(await fromLink())) { if (was === 'run' && S.run) ACT.resume(); } // 화면이 저절로 새로고침돼도 하던 문제로 돌아온다
+  const link = location.hash.startsWith('#s='), quick = SEED !== null && !new URLSearchParams(location.search).has('title'); // 검사용 주소(seed)는 시작 화면을 건너뛴다
+  if (link || quick || was === 'again' || (was === 'run' && S.run)) { home(); if (!(await fromLink()) && was === 'run' && S.run) ACT.resume(); } else start(); // 화면이 저절로 새로고침돼도 하던 문제로 돌아온다
   if ('serviceWorker' in navigator && document.body.dataset.build && location.protocol === 'https:' && !/claude/.test(location.hostname)) watch(navigator.serviceWorker);
 } catch (e) { console.error(e); app.innerHTML = '<p class="boot">자료를 불러오지 못했습니다. 새로고침해 주십시오.</p>'; }
