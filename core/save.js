@@ -2,7 +2,7 @@
 import { IDS, makeRound } from './games.js';
 import { ERAS, findSub, owned, starSum, suitOpen } from './stage.js';
 import { clean as cleanPast, none } from './past.js';
-export const empty = (B) => ({ v: 1, tick: 0, day: 1, clears: 0, log: {}, bond: Object.fromEntries(Object.keys(B.skill).map((k) => [k, 0])), read: {}, mate: Object.keys(B.skill)[0], team: [], best: 0, star: {}, suits: [], wear: {}, seen: [], set: { sound: true, calm: false }, run: null, draft: null, past: none() });
+export const empty = (B) => ({ v: 1, tick: 0, day: 1, clears: 0, log: {}, bond: Object.fromEntries(Object.keys(B.skill).map((k) => [k, 0])), read: {}, mate: Object.keys(B.skill)[0], team: [], best: 0, star: {}, suits: [], wear: {}, seen: [], tale: [], set: { sound: true, calm: false }, run: null, draft: null, past: none() });
 const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d), obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 export function clean(bank, B, raw) {
   const e = empty(B), a = obj(raw); if (a.v !== 1) return e; const tick = num(a.tick, 0, 1e7, 0), log = {}, star = {};
@@ -12,7 +12,7 @@ export function clean(bank, B, raw) {
   const suits = Array.isArray(a.suits) ? [...new Set(a.suits)].filter((v) => { const [n, k, x] = String(v).split('-'); return typeof v === 'string' && x === undefined && mine.includes(k) && Array.from({ length: ERAS }, (_, i) => String(i + 1)).includes(n) && suitOpen(B, star, Number(n)); }).slice(0, starSum(B, star)) : [];
   const wear = Object.fromEntries(Object.entries(obj(a.wear)).filter(([k, n]) => mine.includes(k) && (n === 0 || suits.includes(`${n}-${k}`))).map(([k, n]) => [k, Number(n)]));
   const run = cleanRun(bank, B, a.run), d = obj(a.draft), ok = run?.q && d.k === `${run.q.id}:${run.q.seed}` && Array.isArray(d.a) && d.a.length <= 60 && d.a.every((v) => typeof v === 'string' && v.length <= 24); // 만지던 판은 같은 문제일 때만 살린다
-  return { ...e, tick, day: num(a.day, 1, 1e5, 1), clears: num(a.clears, 0, 1e5, 0), best: num(a.best, 0, 1e4, 0), log, star, suits, wear, team, bond: { ...e.bond, ...pick(a.bond, (v) => num(v, 0, 1e6, 0)) }, read: pick(a.read, (v) => num(v, 0, 9, 0)), mate: mine.includes(a.mate) ? a.mate : e.mate, seen: Array.isArray(a.seen) ? IDS.filter((g) => a.seen.includes(g)) : [], set: { sound: obj(a.set).sound !== false, calm: obj(a.set).calm === true }, run, draft: ok ? { k: d.k, a: d.a } : null, past: cleanPast(B.past, a.past) };
+  return { ...e, tick, day: num(a.day, 1, 1e5, 1), clears: num(a.clears, 0, 1e5, 0), best: num(a.best, 0, 1e4, 0), log, star, suits, wear, team, bond: { ...e.bond, ...pick(a.bond, (v) => num(v, 0, 1e6, 0)) }, read: pick(a.read, (v) => num(v, 0, 9, 0)), mate: mine.includes(a.mate) ? a.mate : e.mate, seen: Array.isArray(a.seen) ? IDS.filter((g) => a.seen.includes(g)) : [], tale: Array.isArray(a.tale) ? B.story.map((x) => x.id).filter((k) => a.tale.includes(k)) : [], set: { sound: obj(a.set).sound !== false, calm: obj(a.set).calm === true }, run, draft: ok ? { k: d.k, a: d.a } : null, past: cleanPast(B.past, a.past) };
 }
 function cleanRun(bank, B, r) {
   if (!r || r.v !== 1 || !Object.hasOwn(B.skill, r.mate) || !['route', 'rested', 'play', 'judged'].includes(r.phase)) return null;

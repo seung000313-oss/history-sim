@@ -5,6 +5,7 @@ import { ACT, FIELD, fieldNames, mateCard, roleTag } from './stageui.js';
 import { dress, portrait } from './art.js';
 import { stars as grade } from '../core/deck.js';
 import { bondLevel } from '../core/bond.js';
+import { epRows } from './tale.js';
 import { relic } from './relics.js';
 
 const top = (t) => { bar(`<h1>${esc(t)}</h1>`); return ''; };
@@ -14,7 +15,7 @@ const gichul = (bank, q) => { const l = [...(bank?.past.get(q.id) ?? [])].sort((
 export const model = (q, bank = null) => `<div class="ans">${q.art ? `<div class="rel5">${relic(q.art)}</div>` : ''}<ul>${q.c.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${q.src ? `<blockquote>${q.src.map((t) => `<p>${esc(t)}</p>`).join('')}</blockquote>` : ''}${q.map ? `<p class="note">${icon('map')}${esc(q.map[2])}</p>` : ''}${gichul(bank, q)}</div>`; // 항목 하나의 요약
 const card = (D, q, l, open) => `<details class="qcard${l && !l[3] ? ' wrong' : ''}"${open ? ' open' : ''}><summary><span class="mk2">${l ? icon(l[3] ? 'ok' : 'no') : ''}</span><span class="qp"><b>${esc(q.n)}</b><small>${esc([D.bank.groups[q.g][0], q.t].filter(Boolean).join(' · '))}</small></span></summary>${model(q, D.bank)}${l ? `<p class="meta"><span>${l[0]}번 만나 ${l[1]}번 통과</span></p>` : ''}</details>`;
 
-export function menu(D, S) { const n = spare(D.B, S); return `${top('메뉴', 'home')}<nav class="menu">${[['past', 'fact', '기출문제 아카이브'], ['dex', 'book', '요약 노트'], ['wrong', 'redo', '오답'], ['train', 'play', '놀이 연습'], ['rules', 'flag', '별과 급수'], ['people', 'people', '인물'], ['closet', 'suit', '옷장', n ? `고를 수 있는 옷 ${n}벌` : ''], ['stat', 'chart', '기록'], ['load', 'link', '저장과 복구'], ['sets', 'gear', '설정']].map(([k, i, t, s]) => `<button class="row" data-go="${k}">${icon(i)}<b>${t}</b>${s ? `<small>${s}</small>` : ''}</button>`).join('')}${document.documentElement.classList.contains('app') ? '' : `<button class="row" data-act="install">${icon('down')}<b>앱으로 설치</b></button>`}<button class="row" data-act="refresh">${icon('sync')}<b>새로고침</b></button></nav>`; }
+export function menu(D, S) { const n = spare(D.B, S); return `${top('메뉴', 'home')}<nav class="menu">${[['past', 'fact', '기출문제 아카이브'], ['dex', 'fact', '요약 노트'], ['wrong', 'redo', '오답'], ['train', 'play', '놀이 연습'], ['rules', 'flag', '별과 급수'], ['tales', 'book', '스토리'], ['people', 'people', '인물'], ['closet', 'suit', '옷장', n ? `고를 수 있는 옷 ${n}벌` : ''], ['stat', 'chart', '기록'], ['load', 'link', '저장과 복구'], ['sets', 'gear', '설정']].map(([k, i, t, s]) => `<button class="row" data-go="${k}">${icon(i)}<b>${t}</b>${s ? `<small>${s}</small>` : ''}</button>`).join('')}${document.documentElement.classList.contains('app') ? '' : `<button class="row" data-act="install">${icon('down')}<b>앱으로 설치</b></button>`}<button class="row" data-act="refresh">${icon('sync')}<b>새로고침</b></button></nav>`; }
 export function dex(D, S) {
   return `${top('요약 노트', 'menu')}<div class="find"><input id="find" type="search" placeholder="왕, 사건, 책 이름 찾기" aria-label="항목 찾기" autocomplete="off"><span>${Object.keys(S.log).length} / ${D.bank.items.length}</span></div><div id="found"></div><div id="shelf">${D.B.stages.map((st) => `<section class="shelf"><h2>${st.name}</h2><div class="tiles2">${zones(D, st).map((z) => { const g = grade(D.bank, S.log, z.id); return `<button class="con" data-go="con:${z.id}"><b>${esc(z.name)}</b>${stars(g.star)}<i class="meter"><u style="width:${pct(g.got, g.all)}%"></u><s style="width:${pct(g.ok, g.all)}%"></s></i><small>${g.ok} / ${g.all}</small></button>`; }).join('')}</div></section>`).join('')}</div>`;
 }
@@ -32,7 +33,7 @@ export function person(D, S, k) {
   const p = D.cast[k]; if (!p || !owned(D.B, S.star).includes(k)) return people(D, S); const n = bondLevel(D.B, S.bond[k]), next = D.B.bond[n], [act, does] = ACT[D.B.act[k]];
   return `${top(p.name)}<div class="who1"><button class="fig" data-poke="${k}" aria-label="말 걸기">${portrait(k, { name: p.name })}</button><div class="info"><p class="job">${roleTag(p)}${p.job} · ${p.from}</p><p id="talk" class="bub">${esc(p.hi[0])}</p><p class="bond"><b>호감도 ${n}</b><i class="meter"><u style="width:${next ? pct(S.bond[k] - D.B.bond[n - 1], next - D.B.bond[n - 1]) : 100}%"></u></i><small>${next ? `${S.bond[k]} / ${next}` : '최고'}</small></p><button class="btn sm" data-go="closet:${k}">${icon('suit')}옷장</button></div></div>
   <dl class="spec"><div><dt>${p.role}</dt><dd>${p.trait}</dd></div><div><dt>${act}</dt><dd>${does}. 파견마다 한 번, 담당 항목에서는 두 번까지 씁니다. 고려부터 쓸 수 있습니다.</dd></div><div><dt>담당</dt><dd>${esc(fieldNames(D, k).join(', '))}</dd></div></dl>
-  <div class="eps">${p.ep.map(([t, l], i) => (n >= i + 2 ? `<details class="ep"><summary>${esc(t)}</summary>${l.map((v) => `<p>${esc(v)}</p>`).join('')}</details>` : `<p class="lockrow">${icon('lock')}이야기: 호감도 ${i + 2}</p>`)).join('')}</div>`;
+  <nav class="eps menu">${epRows(D, S, k)}</nav>`;
 }
 export function closet(D, S, v, w) { // 옷장. w는 받기 전에 입혀 보는 옷
   const B = D.B, mine = owned(B, S.star), who = mine.includes(v) ? v : S.mate, p = D.cast[who], left = spare(B, S), on = S.wear[who], try1 = w && !hasSuit(S, who, Number(w)) ? Number(w) : 0, era = (n) => (n ? B.stages[n - 1].name : '근무복'), now = try1 || (on ?? findSub(B, nextSub(B, S.star)).stage);
