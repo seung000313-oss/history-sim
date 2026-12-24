@@ -15,6 +15,17 @@ export function nextSub(B, star) { // 이어서 할 곳. 새 곳이 없으면 �
   for (const st of B.stages) { if (star.open !== true && !stageOpen(B, star, st.id)) break; const fresh = st.subs.find((u) => star[u.id] === undefined); if (fresh) return fresh.id; if (!tally(B, star, st.id).pass) return [...st.subs].sort((a, b) => star[a.id] - star[b.id])[0].id; }
   const all = B.stages.filter((st) => stageOpen(B, star, st.id)).flatMap((st) => st.subs); return all.sort((a, b) => star[a.id] - star[b.id])[0].id;
 }
+// 옷장. 별 하나로 옷 한 벌을 고른다. 별은 줄지 않고, 고른 벌 수만 센다. 옷 이름은 '시대-인물'이고 0은 근무복이다
+export const ERAS = 5, starSum = (B, star) => B.stages.flatMap((st) => st.subs).reduce((a, u) => a + (star[u.id] ?? 0), 0);
+export const spare = (B, S) => Math.max(0, starSum(B, S.star) - S.suits.length);
+export const hasSuit = (S, who, n) => n === 0 || S.suits.includes(`${n}-${who}`);
+export const suitOpen = (B, star, n) => tally(B, star, n).sum > 0; // 그 시대에서 별을 하나라도 받아야 고를 수 있다
+export function wear(B, S, who, n) { // n이 null이면 시대에 맞춰 저절로 갈아입는다
+  if (!owned(B, S.star).includes(who)) return S; const w = { ...S.wear }; if (n === null) { delete w[who]; return { ...S, wear: w }; } return hasSuit(S, who, n) ? { ...S, wear: { ...w, [who]: n } } : S;
+}
+export function takeSuit(B, S, who, n) { // 옷을 받아 바로 입는다
+  if (!Number.isInteger(n) || n < 1 || n > ERAS || hasSuit(S, who, n) || !spare(B, S) || !suitOpen(B, S.star, n) || !owned(B, S.star).includes(who)) return S; return wear(B, { ...S, suits: [...S.suits, `${n}-${who}`] }, who, n);
+}
 export const pairOf = (B, team) => B.pairs.find(([a, b]) => team.includes(a) && team.includes(b)) ?? null;
 export function settle(B, S, run) { // 끝난 근무를 저장값에 옮기고 무엇이 달라졌는지 알려 준다
   const team = run.team ?? [run.mate], ok = run.log.filter((l) => l.s >= B.ok).length, all = run.log.length, p = points(run.log), drill = !!run.concept, u = run.sub ? findSub(B, run.sub) : null;
@@ -23,7 +34,7 @@ export function settle(B, S, run) { // 끝난 근무를 저장값에 옮기고 �
   if (!u) { pay(null); return { S: n, ev }; }
   if (run.clear) {
     ev.star = starOf(B, p.got, p.all); ev.was = S.star[u.id] ?? null; n.star = { ...S.star, [u.id]: Math.max(ev.was ?? 0, ev.star) };
-    if (u.mate && ev.was === null) ev.mate = u.mate; ev.passed = !tally(B, S.star, u.stage).pass && tally(B, n.star, u.stage).pass;
+    if (u.mate && ev.was === null) ev.mate = u.mate; ev.cloth = starSum(B, n.star) - starSum(B, S.star); ev.passed = !tally(B, S.star, u.stage).pass && tally(B, n.star, u.stage).pass;
   }
   pay(ev.star, S.star[u.id]); return { S: n, ev };
 }

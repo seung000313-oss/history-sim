@@ -2,9 +2,9 @@ import { $, $$, esc, icon, live, top, toast, SEED, loopCount } from './ui.js';
 import { IDS, index, makeRound, grade, fits } from '../core/games.js';
 import { newRun, choose, answer, advance, round, hint, useSkill, coop, faceOf } from '../core/run.js';
 import { bondLevel } from '../core/bond.js';
-import { findSub, owned, nextSub, stageOpen, subOpen, settle, pairOf, crewSize } from '../core/stage.js';
+import { findSub, owned, nextSub, stageOpen, subOpen, settle, pairOf, crewSize, wear, takeSuit, hasSuit } from '../core/stage.js';
 import { empty } from '../core/save.js';
-import { portrait, chibi, setCast, setEra } from './art.js';
+import { portrait, chibi, setCast, setEra, setWorn } from './art.js';
 import { paint } from './scene.js';
 import * as K from './book.js';
 import * as P from './play.js';
@@ -23,7 +23,7 @@ const keep = () => { DB.keep(S); }, seed = () => SEED ?? crypto.getRandomValues(
 const LEGAL = ['개인 학습용으로 만든 비공식 창작물입니다. 국사편찬위원회, 한국사능력검정시험, HoYoverse(COGNOSPHERE)와 「원신」과 제휴하거나 승인을 받지 않았습니다. 언급한 명칭과 상표는 각 권리자의 것입니다.', '등장인물의 이름과 이야기는 새로 지었고 그림은 이미지 생성 도구로 만들었습니다. 실존 인물이나 다른 작품의 인물이 아닙니다. 지도의 건물과 유물은 특징만 살려 새로 그렸으며 실제 모습과 다릅니다.', '기출문제 아카이브의 발문, 선지, 정답은 한국사능력검정시험 기출이며 저작권은 국사편찬위원회에 있습니다(공공누리 제4유형). 놀이에 나오는 설명은 새로 썼습니다.', '사실과 다른 내용이 있을 수 있습니다. 시험 준비에는 교과서와 우리역사넷 같은 공식 자료를 함께 확인하십시오. 급수는 이 게임 안의 점수이며 실제 시험 결과를 보장하지 않습니다.', '학습 기록은 이 기기의 브라우저에만 저장되고 외부로 보내지 않습니다. 기출문제 아카이브의 자료 그림은 CBT문제은행(cbtbank.kr)에서 불러옵니다. 이어하기 링크에는 학습 기록이 들어 있습니다. 글꼴: Pretendard, Galmuri (SIL OFL 1.1).'];
 
 // 화면 이동. at은 지금 화면, trail은 지나온 화면이다
-const FIND = { menu: K.menu, rules: U.rules, train: U.train, dex: K.dex, wrong: K.wrong, people: K.people, stat: K.stat, load: K.load, sets: K.settings, con: K.concept, who: K.person, install: () => K.install(!!prompt), past: G.past, card: G.card, set: G.set, gq: G.gq, ready: G.ready, real: G.real, res: G.res };
+const FIND = { menu: K.menu, rules: U.rules, train: U.train, dex: K.dex, wrong: K.wrong, people: K.people, closet: K.closet, stat: K.stat, load: K.load, sets: K.settings, con: K.concept, who: K.person, install: () => K.install(!!prompt), past: G.past, card: G.card, set: G.set, gq: G.gq, ready: G.ready, real: G.real, res: G.res };
 function render() {
   P.stop(); setEra(0); const [k, v, w] = at.split(':'); try { sessionStorage.setItem('history-sim:at', at); } catch { /* 없어도 된다 */ }
   if (k === 'run') return S.run ? draw() : home(); if (k === 'practice') return practice(v); if (k === 'home') return home();
@@ -107,15 +107,20 @@ const ACT = {
   import: () => restore($('#code').value), take: () => { S = offer; offer = null; setSound(S.set.sound); keep(); const n = Object.keys(S.log).length; shown = findSub(D.B, nextSub(D.B, S.star)).stage; go('home'); toast(`불러왔습니다. 만난 항목 ${n}개`); }, stay: () => { offer = null; $$('.cover', app).forEach((e) => e.remove()); },
   wipe: (b) => { if (b.dataset.sure) { S = empty(D.B); keep(); b.textContent = '지웠습니다'; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지워집니다'; } },
 };
+function suit(v) { // 옷장: 동료 고르기, 가진 옷 입기, 없는 옷 입혀 보기, 받기
+  const [who, n, take] = v.split(':'), num = Number(n); let to = `closet:${who}`;
+  if (take) { const was = S; S = takeSuit(D.B, S, who, num); if (S !== was) { sfx('good'); toast(`${D.cast[who].name}: ${D.B.stages[num - 1].name} 옷을 받았습니다.`); } } else if (n === 'auto') S = wear(D.B, S, who, null); else if (n !== undefined) { if (hasSuit(S, who, num)) S = wear(D.B, S, who, num); else to += `:${num}`; }
+  const x = $('.heads', app)?.scrollLeft ?? 0; keep(); at = to; redraw(take ? `[data-suit="${who}:${num}"]` : `[data-suit="${v}"]`); const h = $('.heads', app), on = $('[aria-pressed=true]', h); h.scrollLeft = x; if (n === undefined) h.scrollLeft = Math.max(0, on.offsetLeft - (h.clientWidth - on.offsetWidth) / 2); if (n !== undefined) $('.fit7', app).scrollIntoView({ block: 'nearest' }); // 낮은 화면에서는 갈아입은 모습과 받기 단추가 보이게 올린다
+}
 let tap = { t: -1e9, x: 0, y: 0, at: '' };
 function twice(e) { // 화면이 바뀐 직후 같은 자리를 한 번 더 누른 것은 두 번 누르기로 보고 넘긴다. 바로 근무가 시작되는 동료와 갈림길 단추에만 쓴다
   const was = tap; if (!e.isTrusted || !e.clientX) return false; tap = { t: e.timeStamp, x: e.clientX, y: e.clientY, at };
   return !!e.target.closest('[data-solo],[data-way]') && e.timeStamp - was.t < 350 && was.at !== at && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 12;
 }
 document.addEventListener('click', (e) => {
-  const b = e.target.closest?.('[data-go],[data-act],[data-way],[data-drill],[data-poke],[data-stage],[data-solo],[data-pick],[data-train],[data-q]'); if (!b || b.disabled || !S || twice(e)) return; const d = b.dataset;
+  const b = e.target.closest?.('[data-go],[data-act],[data-way],[data-drill],[data-poke],[data-stage],[data-solo],[data-pick],[data-train],[data-q],[data-suit]'); if (!b || b.disabled || !S || twice(e)) return; const d = b.dataset;
   if (d.act === 'hint' || (d.act === 'next' && S.run?.phase !== 'rested')) return; sfx('tap'); // 문제 화면이 직접 맡는 단추
-  if (d.q) G.act(d.q, e.detail); else if (d.go) go(d.go); else if (d.way) { S.run = choose(D.bank, D.B, S.log, S.tick, S.run, Number(d.way)); keep(); draw(); } else if (d.drill) begin({ mate: S.mate, concept: d.drill }); else if (d.train) go(`practice:${d.train}`);
+  if (d.q) G.act(d.q, e.detail); else if (d.suit) suit(d.suit); else if (d.go) go(d.go); else if (d.way) { S.run = choose(D.bank, D.B, S.log, S.tick, S.run, Number(d.way)); keep(); draw(); } else if (d.drill) begin({ mate: S.mate, concept: d.drill }); else if (d.train) go(`practice:${d.train}`);
   else if (d.stage) { const n = Number(d.stage); if (n >= 1 && n <= D.B.stages.length) { shown = n; home(true); $(`.turn[data-stage="${n + 1}"]:not(:disabled),.turn`)?.focus({ preventScroll: true }); } } else if (d.solo) { if (at.startsWith('sub:')) enter(at.split(':')[1], [d.solo]); }
   else if (d.pick) { const u = findSub(D.B, at.split(':')[1]), y = app.scrollTop; pick = pick.includes(d.pick) ? pick.filter((m) => m !== d.pick) : [...pick, d.pick].slice(-u.team); render(); app.scrollTop = y; $(`[data-pick="${d.pick}"]`)?.focus({ preventScroll: true }); }
   else if (d.poke) { const p = D.cast[d.poke]; line++; const k = line % 9, m = [3, 2, 3, warm(d.poke), warm(d.poke), warm(d.poke), 1, 1, 1][k]; b.innerHTML = portrait(d.poke, { mood: m, name: p.name }); $('#talk').textContent = [...p.hi, ...p.good, ...p.bad][k]; } else ACT[d.act]?.(b);
@@ -128,7 +133,7 @@ addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') ??
 const fromLink = async () => { const h = location.hash; if (!h.startsWith('#s=')) return false; history.replaceState(history.state, '', location.pathname + location.search); return restore(h); };
 addEventListener('hashchange', fromLink);
 try {
-  const lock = document.body.dataset.lock, [cast, balance, stages, skins, map] = await Promise.all(['cast', 'balance', 'stages', 'skins', 'map'].map(load)), [bank, old] = lock ? await openLock(app, lock, ['bank', 'past']) : await Promise.all(['bank', 'past'].map(load)), B = { ...balance, stages, past: shelf(old) }; Object.assign(D, { bank: index(bank, B.past), cast, B }); setCast(cast, skins); P.setLand(map);
+  const lock = document.body.dataset.lock, [cast, balance, stages, skins, map] = await Promise.all(['cast', 'balance', 'stages', 'skins', 'map'].map(load)), [bank, old] = lock ? await openLock(app, lock, ['bank', 'past']) : await Promise.all(['bank', 'past'].map(load)), B = { ...balance, stages, past: shelf(old) }; Object.assign(D, { bank: index(bank, B.past), cast, B }); setCast(cast, skins); setWorn(() => S?.wear ?? {}); P.setLand(map);
   S = await DB.boot(D); setSound(S.set.sound); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = findSub(B, nextSub(B, S.star)).stage; let was = ''; try { was = sessionStorage.getItem('history-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
   home(); if (!(await fromLink())) { if (was === 'run' && S.run) ACT.resume(); } // 화면이 저절로 새로고침돼도 하던 문제로 돌아온다
   if ('serviceWorker' in navigator && document.body.dataset.build && location.protocol === 'https:' && !/claude/.test(location.hostname)) watch(navigator.serviceWorker);
