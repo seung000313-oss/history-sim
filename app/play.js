@@ -17,7 +17,7 @@ import { sfx, setStreak } from './audio.js';
 export { setLand };
 
 export const GAME = {
-  climb: ['성벽 오르기', '맞는 돌을 눌러 한 층씩 오릅니다. 틀린 돌을 밟으면 1층이나 태초마을로 떨어집니다.'], crane: ['거중기', '거중기 고리가 좌우로 움직입니다. 답 위에 왔을 때 내리기를 누릅니다.'], arrow: ['활쏘기', '과녁이 지나갑니다. 답이 적힌 과녁이 화살 앞에 왔을 때 쏩니다. 빗나가면 다시 쏩니다.'], gate: ['성문 달리기', '설명을 읽고 맞는 이름의 문을 누릅니다. 문 세 줄을 지나면 끝납니다.'], catch: ['기와 받기', '줄을 눌러 옮겨 다니며 맞는 기와만 받습니다. 틀린 기와는 피합니다.'],
+  climb: ['성벽 오르기', '맞는 돌을 눌러 한 층씩 오릅니다. 틀린 돌을 밟으면 1층이나 태초마을로 떨어집니다.'], crane: ['거중기', '거중기 고리가 좌우로 움직입니다. 답 위에 왔을 때 내리기를 누릅니다.'], arrow: ['활쏘기', '과녁이 지나갑니다. 답이 적힌 과녁이 화살 앞에 왔을 때 쏩니다. 빗나가면 다시 쏩니다.'], gate: ['성문 달리기', '길을 누르거나 좌우로 끌어 맞는 문 앞으로 옮깁니다. 문을 누르면 바로 달려갑니다. 문 세 줄을 지나면 끝납니다.'], catch: ['기와 받기', '줄을 눌러 옮겨 다니며 맞는 기와만 받습니다. 틀린 기와는 피합니다.'],
   belt: ['조운선 짐 싣기', '맞는 짐은 왼쪽 싣기, 아닌 짐은 오른쪽 내리기를 누릅니다. 짐을 끌어도 됩니다.'], fire: ['불씨 끄기', '떠오르는 불씨 가운데 남의 이야기만 눌러 끕니다. 맞는 이야기는 그냥 둡니다.'], patrol: ['순라 돌기', '바닥의 번호와 목록을 견주어 맞는 문서만 줍습니다. 호랑이를 만나면 처음 자리로 돌아갑니다.'], stone: ['징검다리', '이른 일이 적힌 돌부터 차례로 밟습니다. 틀리면 물에 빠졌다가 돌아옵니다.'], guest: ['낯선 손님', '이름표가 혼자 다른 시대인 손님을 고릅니다.'],
   wire: ['매듭 잇기', '왼쪽 이름을 끌어 맞는 설명에 놓습니다. 이름과 설명을 차례로 눌러도 됩니다.'], letters: ['활자 끼우기', '설명을 읽고 활자를 이름 순서대로 누릅니다. 끼운 활자를 누르면 빠집니다.'], radio: ['파발 첫소리', '첫소리와 설명을 보고 이름을 씁니다.'], flash: ['등불 비추기', '어두운 서고를 손가락으로 비춥니다. 남의 이야기가 적힌 쪽지 하나를 고릅니다.'], recall: ['사라진 명패', '명패 네 개를 외웁니다. 하나가 사라지면 그 주인의 설명을 고릅니다.'],
   gauge: ['물시계 맞추기', '사건이 일어난 해의 눈금을 누르고 고정합니다.'], safe: ['서고 자물쇠', '설명마다 다이얼을 돌려 이름을 맞춥니다. 틀리면 맞은 개수를 알려 주고 세 번까지 엽니다.'], pipe: ['물길 잇기', '관을 눌러 돌려서 답 번호까지 물길을 하나만 잇습니다.'], cipher: ['암호 풀기', '이름을 쓰면 글자마다 단서가 나옵니다. 파랑은 맞음, 노랑은 소리 일부, 점선은 다른 자리입니다.'], cross: ['십자말', '설명을 읽고 이름을 넣습니다. 겹치는 글자는 함께 채워집니다.'],
@@ -37,6 +37,7 @@ export function cutin(root, { who, text, cast, sec = 1 }) { // 기술과 협동�
   return new Promise((ok) => { let t = sec, off = loop((dt) => { t -= dt; if (t <= 0 || !d.isConnected) go(); }); const go = () => { off(); d.remove(); ok(); }; d.addEventListener('click', go); });
 }
 const kit = (s, B, bank, cast) => (s.team ? `<div class="kit">${s.team.map((m) => `<button data-skill="${m}" class="${fields(bank, B, s).includes(m) ? 'mine' : ''}" style="${tint(cast, m)}"${ready(bank, B, s, m) ? '' : ' disabled'} aria-label="${cast[m].name} ${cast[m].act.join(': ')}">${portrait(m, { face: true })}<span>${cast[m].act[0]}</span></button>`).join('')}${s.team.length > 1 ? `<button class="co" data-co style="--g:${s.gauge / B.gauge * 100}%"${s.gauge >= B.gauge ? '' : ' disabled'}>협동 ${s.gauge}/${B.gauge}</button>` : ''}</div>` : '');
+export const road = (cast, who, era, n) => { const p = cast[who], e = (era || 6) - 1, l = [p.era[e][0], p.road[e][0], p.road[e][1]]; return n < 0 ? p.road[e][2] : l[n % 3]; }; // 갈림길의 말. 그 시대의 말만 쓰고, n이 음수면 쉬어 가자는 말이다
 export const word = (cast, who, era, kind, n) => { const p = cast[who], l = [p.era[(era || 6) - 1][kind], ...p[['hi', 'good', 'bad'][kind]]]; return l[Math.abs(n) % l.length]; }; // 시작, 맞음, 틀림. 그 시대의 말투와 평소 말투를 번갈아 쓴다
 export function start(root, { x, s, B, bank, cast, calm = false, onDone, onHint, onSkill, draft = [], onDraft = () => {}, by = [] }) {
   stop(); const born = performance.now(), ears = {}, offs = [], subs = [], keys = [], q = bank.byId.get(x.id), lead = s.team?.[0] ?? s.mate, P = (m) => portrait(lead, { mood: m, name: cast[lead].name, face: true }), [z, i] = q.z.split('-').map(Number), era = x.era ?? (eraNow() || z);
@@ -87,7 +88,7 @@ export function brief(root, game, onGo) { // 처음 하는 놀이는 방법부�
   const d = el(`<div class="cover"><div class="card brief" role="dialog" aria-modal="true" aria-label="${GAME[game][0]}"><div class="big">${icon(game)}</div><h2>${GAME[game][0]}</h2><p>${GAME[game][1]}</p><button class="btn pri" data-k="go">시작</button></div></div>`); root.append(d); const b = $('button', d); b.focus({ preventScroll: true }); b.addEventListener('click', () => { d.remove(); onGo(); }, { once: true });
 }
 const HELP = { keep: '체력을 지켰습니다', less: '체력을 1만 잃었습니다', hang: '체력 1을 남겼습니다', hint: '귀띔 +1', hp: '체력 +1' };
-export const with3 = (bank, x) => { const l = others(bank, x); return l.length ? `<div class="with3"><h3>함께 나온 항목</h3><ul>${l.map(({ q, t }) => `<li><b>${esc(q.n)}</b>${q.t ? `<small>${esc(q.t)}</small>` : ''}<span>${esc(t)}</span></li>`).join('')}</ul></div>` : ''; };
+export const with3 = (bank, x) => { const l = others(bank, x); return l.length ? `<div class="with3"><h3>함께 나온 항목</h3><ul>${l.map(({ q, t }) => `<li><b>${esc(q.n)}</b>${x.from && Number(q.z[0]) === x.from ? '<small>다른 시대 손님</small>' : ''}${q.t ? `<small>${esc(q.t)}</small>` : ''}<span>${esc(t)}</span></li>`).join('')}</ul></div>` : ''; };
 export const RANK = [90, 60, 30], medal = (v) => { const i = RANK.findIndex((k) => v >= k); return i < 0 ? '' : `<em class="md8 m${i}">${['금', '은', '동'][i]}</em>`; }; // 기예 메달. 급수와 상관없는 놀이 기록이다
 export function verdict(root, { r, x, s, cast, B, bank, onNext, train, art = null }) { // 판정. 항목을 요약하고, 함께 나온 말이 누구의 이야기인지 알려 준다
   const q = bank.byId.get(x.id), mine = s.team ? fields(bank, B, { ...s, q: { id: x.id } })[0] : null, id = s.team ? (r.ok ? mine ?? s.team[0] : s.team[s.log.length % s.team.length]) : s.mate, c = cast[id], pct = Math.round(r.score * 100);

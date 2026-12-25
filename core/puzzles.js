@@ -29,7 +29,7 @@ export function flow(x, rot) { // 물이 닿는 칸과 끝를 찾는다
 }
 export function cross(bank, q, r, clash) { // 글자가 겹치는 이름을 엮는다. 첫 낱말이 이번 항목이다
   const words = [], grid = new Map(), id = (x, y) => x + ',' + y, put = (o, x, y, dir) => { const key = norm(o.n); [...key].forEach((ch, i) => grid.set(id(x + (dir ? 0 : i), y + (dir ? i : 0)), ch)); words.push({ key, x, y, dir, cue: r.pick(o.c), who: o.id }); };
-  put(q, 0, 0, 0); const era = (o) => o.z[0] === q.z[0], pool = r.shuffle(bank.items.filter((o) => /^[가-힣 ]{2,7}$/.test(o.n) && !clash(o, q))).sort((a, b) => era(b) - era(a));
+  put(q, 0, 0, 0); const pool = r.shuffle(bank.items.filter((o) => o.z[0] === q.z[0] && /^[가-힣 ]{2,7}$/.test(o.n) && !clash(o, q)));
   for (const o of pool) {
     if (words.length >= 4) break; const key = norm(o.n); if (words.some((w) => w.key.includes(key) || key.includes(w.key) || clash(o, bank.byId.get(w.who)))) continue;
     spot: for (const w of [...words]) for (let i = 0; i < w.key.length; i++) for (let j = 0; j < key.length; j++) {
