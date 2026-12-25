@@ -211,3 +211,4 @@
 @media (max-height:520px){.verdict:has(>.art8){grid-template:auto auto minmax(48px,1fr) auto/1fr 1fr;gap:8px 12px;padding-block:10px}.verdict:has(>.art8)>:not(header,.art8){grid-column:1/-1}.verdict>.art8{grid-column:auto;align-self:center}.verdict .tell{grid-template-columns:1fr}.verdict .tell>*{padding-block:4px}.folk8 [data-w=foe] .foe9{width:auto;height:100%;max-height:min(100%,56vh);margin:auto}}
 @media (max-width:360px),(max-height:480px){.gname em:not(.score9):not(.hard){display:none}.gname .tip{white-space:nowrap}}
 @media (min-width:760px){.mapw{width:min(100%,calc((100dvh - 232px)*1.3125))}}
+.tale:focus{outline:none}
