@@ -4,8 +4,9 @@ import { $, esc, icon, stars, top, loop, live, still, PACE } from './ui.js';
 import { portrait } from './art.js';
 import { siteMap, siteArt } from './sites.js';
 import { pixel } from './scene.js';
-import { GAME } from './play.js';
-import { findSub, tally, stageOpen, subOpen, owned, inField, crewSize } from '../core/stage.js';
+import { GAME, medal, RANK } from './play.js';
+import { foe } from './foes.js';
+import { findSub, tally, stageOpen, subOpen, foeOpen, owned, inField, crewSize } from '../core/stage.js';
 import { faceOf, topic } from '../core/run.js';
 import { IDS } from '../core/games.js';
 
@@ -13,15 +14,18 @@ export const FIELD = { king: '왕과 정치', war: '사건과 전쟁', law: '제
 const look = (D, S) => (u) => ({ star: S.star[u.id], n: S.star[u.id] === undefined ? 0 : S.star[u.id] + 1, open: subOpen(D.B, S.star, u.id) }), full = (B) => B.stages[0].subs.length * 3;
 export const range = (D, u) => [u.q * (D.B.steps - 2) + D.B.boss, u.q * D.B.steps + D.B.boss]; // 쉼터에 들르면 판이 줄어든다
 export const fieldNames = (D, k) => D.B.field[k].map((f) => FIELD[f] ?? D.B.stages[Number(f[1]) - 1].name);
-const gateText = (D, n) => `${D.B.stages[n - 1].name}에서 별 ${D.B.star.pass}개, 구역마다 별 1개 이상`;
+const gateText = (D, n) => `${D.B.stages[n - 1].name}에서 별 ${D.B.star.pass}개, 구역마다 별 1개 이상을 모으고 그림자를 물리치면 열립니다`;
+function siege(D, S, n) { // 지도 아래의 그림자 칸. 별이 모자라면 검은 모습만 보인다
+  const f = D.B.foes[n - 1], ok = foeOpen(D.B, S.star, n), won = S.star[f.id], t = tally(D.B, S.star, n); return `<button class="siege8${ok ? '' : ' shut8'}${won ? ' won8' : ''}" data-go="sub:${f.id}"><span>${foe(f.parts[0].k)}</span><b>${ok ? f.parts[0].name : '그림자'}</b><small>${won ? '격파함 · 다시 겨루기' : ok ? '겨루기' : t.bare ? `별 ${Math.min(t.sum, D.B.star.pass)} / ${D.B.star.pass} · 남은 구역 ${t.bare}` : `별 ${t.sum} / ${D.B.star.pass}`}</small></button>`;
+}
 
 export function home(D, S, st, { mate, line, next, failed, legal }) {
-  const B = D.B, T = B.stages[st - 1], t = tally(B, S.star, st), open = stageOpen(B, S.star, st), p = D.cast[mate], u = findSub(B, next), here = S.run?.sub ?? next, team = S.run?.team ?? [mate], R = S.run;
+  const B = D.B, T = B.stages[st - 1], t = tally(B, S.star, st), open = stageOpen(B, S.star, st), p = D.cast[mate], u = findSub(B, next), at = S.run?.sub ?? next, here = at[0] === 'b' ? `${at[1]}-6` : at, team = S.run?.team ?? [mate], R = S.run;
   top('<h1 class="logo">한국사 복구반</h1>', true);
   return `<main class="home s${st}"><div class="land"><div class="sky" aria-hidden="true">${'<i></i>'.repeat(3)}</div>
   <div class="stagebar"><button class="turn" data-stage="${st - 1}" aria-label="앞 시대"${st > 1 ? '' : ' disabled'}>${icon('left')}</button><div><b>${T.name}</b><span>${icon('star', 'on')}${t.sum} / ${full(B)}</span></div><button class="turn" data-stage="${st + 1}" aria-label="다음 시대"${st < B.stages.length ? '' : ' disabled'}>${icon('right')}</button></div>
-  ${siteMap(T, look(D, S), here, team.map((m, i) => [m, here, i === 0]))}${open ? '' : `<p class="shutnote">${icon('lock')}${gateText(D, st - 1)}</p>`}</div>
-  <section class="desk"><button class="fig" data-act="talk" aria-label="${p.name}에게 말 걸기">${portrait(mate, { name: p.name })}</button><div class="say"><p class="bub" id="talk"><b>${p.name}</b>${esc(p.hi[line % 3])}</p>${R ? `<button class="btn pri" data-act="resume">${R.sub ? `${R.sub} 이어서 하기` : '연습 이어서'}</button>` : `<button class="btn pri" data-go="sub:${next}">${next} ${u.name}</button>`}<div class="two"><button class="btn" data-go="past">기출문제</button><button class="btn" data-go="dex">요약 노트</button></div></div></section>${failed ? '<p class="warn">저장 공간이 부족해 기록이 남지 않습니다. 저장 단추로 링크를 복사해 두십시오.</p>' : ''}<footer class="legal">${legal.map((v) => `<p>${v}</p>`).join('')}</footer></main>`;
+  ${siteMap(T, look(D, S), here, team.map((m, i) => [m, here, i === 0]))}${open ? '' : `<p class="shutnote">${icon('lock')}${gateText(D, st - 1)}</p>`}${siege(D, S, st)}</div>
+  <section class="desk"><button class="fig" data-act="talk" aria-label="${p.name}에게 말 걸기">${portrait(mate, { name: p.name })}</button><div class="say"><p class="bub" id="talk"><b>${p.name}</b>${esc(p.hi[line % 3])}</p>${R ? `<button class="btn pri" data-act="resume">${R.sub ? `${R.sub[0] === 'b' ? '겨루기' : R.sub} 이어서 하기` : '연습 이어서'}</button>` : `<button class="btn pri" data-go="sub:${next}">${u.foe ? `${u.foe.parts[0].name.replace('의 그림자', '')} 격파` : `${next} ${u.name}`}</button>`}<div class="two"><button class="btn" data-go="past">기출문제</button><button class="btn" data-go="dex">요약 노트</button></div></div></section>${failed ? '<p class="warn">저장 공간이 부족해 기록이 남지 않습니다. 저장 단추로 링크를 복사해 두십시오.</p>' : ''}<footer class="legal">${legal.map((v) => `<p>${v}</p>`).join('')}</footer></main>`;
 }
 const LEVEL = (B) => [['끝까지 함', '통과'], [`${B.star.one * 100}점 이상`, '3급'], [`${B.star.two * 100}점 이상`, '2급'], [`${B.star.three * 100}점 이상`, '1급']];
 const cond = (B, best) => `<ul class="cond">${LEVEL(B).map(([t, g], n) => `<li class="${best !== undefined && best >= n ? 'got' : ''}">${stars(n)}<span>${t}</span><small>${g}</small></li>`).join('')}</ul>`;
@@ -29,12 +33,18 @@ const fit = (D, k, u) => { const n = u.zones.flatMap((z) => D.bank.byZone.get(z)
 export function mateCard(D, k, small, on, attr) { const p = D.cast[k]; return `<button class="pcard" ${attr} aria-pressed="${on}" style="--z:${p.tint}"><div class="pt">${portrait(k, { name: p.name })}</div><b>${p.name}<em class="role ${p.kind}">${p.role}</em></b><small>${small}</small></button>`; }
 export const roleTag = (p) => `<em class="role ${p.kind}">${p.role}</em>`;
 export function sub(D, S, id, pick) {
+  if (id[0] === 'b') return boss(D, S, id, pick);
   const u = findSub(D.B, id), T = D.B.stages[u.stage - 1], open = subOpen(D.B, S.star, id), best = S.star[id], mine = owned(D.B, S.star), m = u.mate && D.cast[u.mate], solo = u.team === 1, deep = u.stage > 1, [lo, hi] = range(D, u), one = u.zones.length === 1, full = crewSize(D.B, S.star, u);
   top(`<h1>${id} ${u.name}</h1>`);
   const card = (k) => mateCard(D, k, `${D.cast[k].trait}${deep ? `<br><b class="act9">${D.cast[k].act[0]}</b>${D.cast[k].act[1]}<br>담당 ${fit(D, k, u)}%` : ''}`, pick.includes(k), solo ? `data-solo="${k}"` : `data-pick="${k}"`);
   return `<div class="subhead"><div class="lot">${pixel(`lot${id}${best}`, siteArt(T, u.i, best === undefined ? 0 : best + 1), 336, 368, 'px')}</div><div><p class="form">${T.name} ${u.i + 1}구역</p><p>${T.form}. 놀이 ${lo}~${hi}판</p></div><p class="games">놀이 ${new Set([...u.games, ...u.boss]).size}가지: ${[...new Set([...u.games, ...u.boss])].map((g) => GAME[g][0]).join(', ')}</p></div>
   ${one ? `<p class="two gap"><button class="btn" data-go="con:${u.zones[0]}">${icon('book')}요약 읽기</button><button class="btn" data-drill="${u.zones[0]}">${icon('redo')}5판 연습</button></p>` : ''}<h2 class="sh">별과 급수</h2>${cond(D.B, best)}${m ? `<p class="prize">${mine.includes(u.mate) ? `${portrait(u.mate, { face: true })}<span>${m.name} 합류함</span>` : `<i class="shade">${portrait(u.mate, { face: true })}</i><span>처음 통과하면 새 동료가 합류합니다</span>`}</p>` : ''}
-  ${open ? `<h2 class="sh">${solo ? '동료를 고르면 시작합니다' : `동료 ${full}명<small>${pick.length} / ${full}</small>`}</h2>${solo ? '' : '<p class="tip2">특성은 늘 켜져 있고 기술은 놀이 중에 눌러서 씁니다. 능력은 열여덟 명이 모두 다릅니다. 담당 항목에서 통과하면 협동 게이지가 더 찹니다.</p>'}<div class="cast team">${(deep ? [...mine].sort((a, b) => fit(D, b, u) - fit(D, a, u)) : mine).map(card).join('')}</div>${solo ? '' : `<div class="foot"><button class="btn pri" data-act="depart"${pick.length === full ? '' : ' disabled'}>파견 시작</button></div>`}` : `<p class="lockrow">${icon('lock')}${u.i ? `${u.stage}-${u.i}을 통과하면 열립니다` : `${gateText(D, u.stage - 1)}를 모으면 열립니다`}</p>`}`;
+  ${open ? `<h2 class="sh">${solo ? '동료를 고르면 시작합니다' : `동료 ${full}명<small>${pick.length} / ${full}</small>`}</h2>${solo ? '' : '<p class="tip2">특성은 늘 켜져 있고 기술은 놀이 중에 눌러서 씁니다. 능력은 열여덟 명이 모두 다릅니다. 담당 항목에서 통과하면 협동 게이지가 더 찹니다.</p>'}<div class="cast team">${(deep ? [...mine].sort((a, b) => fit(D, b, u) - fit(D, a, u)) : mine).map(card).join('')}</div>${solo ? '' : `<div class="foot"><button class="btn pri" data-act="depart"${pick.length === full ? '' : ' disabled'}>파견 시작</button></div>`}` : `<p class="lockrow">${icon('lock')}${u.i ? `${u.stage}-${u.i}을 통과하면 열립니다` : `${gateText(D, u.stage - 1)}`}</p>`}`;
+}
+function boss(D, S, id, pick) { // 그림자와 겨루기 전의 화면. 기록에 남은 사실과 겨루는 방법을 알린다
+  const u = findSub(D.B, id), B = D.B, open = subOpen(B, S.star, id), mine = owned(B, S.star), full = crewSize(B, S.star, u), solo = u.team === 1; top(`<h1>그림자 격파</h1>`);
+  return `${u.foe.parts.map((p, i) => `<section class="foec8${open ? '' : ' shut8'}"><div>${foe(p.k)}</div><div><h2>${open ? p.name : '아직 보이지 않는 그림자'}</h2>${open ? `<p class="form">${p.title}${u.foe.parts.length > 1 ? ` · ${i ? '뒤에 나타남' : '먼저 나타남'}` : ''}</p><p>${p.fact}</p><p class="games">공격: ${p.atkn}</p>` : ''}</div></section>`).join('')}<p class="tip2">그림자는 지워진 기록이 뭉쳐 이름만 빌린 것이고 실제 인물이 아닙니다. 그림자의 말은 지어낸 것입니다.</p><h2 class="sh">겨루는 방법</h2><ul class="how8"><li>놀이를 통과하면 그림자의 체력이 줄어듭니다. 기예 점수가 높으면 더 많이 줄어듭니다.</li><li>놀이 사이에 공격이 날아옵니다. 빨간 칸을 피하고 기록 조각을 모아 되받아칩니다.</li><li>놀이를 놓치면 내 체력이 1 줄어듭니다. 공격에 맞으면 조각만 잃습니다.</li></ul>
+  ${open ? `<h2 class="sh">${solo ? '동료를 고르면 시작합니다' : `동료 ${full}명<small>${pick.length} / ${full}</small>`}</h2><div class="cast team">${mine.map((k) => mateCard(D, k, `${D.cast[k].trait}${solo ? '' : `<br><b class="act9">${D.cast[k].act[0]}</b>${D.cast[k].act[1]}`}`, pick.includes(k), solo ? `data-solo="${k}"` : `data-pick="${k}"`)).join('')}</div>${solo ? '' : `<div class="foot"><button class="btn pri" data-act="depart"${pick.length === full ? '' : ' disabled'}>겨루기 시작</button></div>`}` : `<p class="lockrow">${icon('lock')}이 시대에서 별 ${B.star.pass}개, 구역마다 별 1개 이상을 모으면 겨룰 수 있습니다</p>`}`;
 }
 export function type(root, sel, text) { // 대사를 한 글자씩 찍는다. 누르면 바로 다 보인다
   const e = $(sel, root); let n = 0, done = false; const end = () => { if (done) return; done = true; off(); e.textContent = text; }, off = loop((dt) => { n += dt * 26; if (!e.isConnected) return off(); e.textContent = text.slice(0, Math.floor(n)); if (n >= text.length) end(); }); e.setAttribute('aria-label', text); if (still()) end(); return end;
@@ -54,9 +64,10 @@ export function join(root, { D, who, onNext, sfx }) { // 새 동료 합류
 }
 export function rules(D, S) {
   top('<h1>별과 급수</h1>'); const B = D.B;
-  return `<section class="rule"><h2 class="sh">구역</h2>${cond(B)}<p>한 판은 100점이고 60점부터 통과입니다. 모든 판의 평균으로 급수를 매깁니다. 통과하지 못하면 체력이 1, 고난도 구간에서는 2 줄고 0이 되면 통과하지 못합니다. 다시 하면 놀이와 항목이 바뀌고 가장 좋은 기록만 남습니다.</p><h2 class="sh">시대</h2><p>별 ${full(B)}개 가운데 ${B.star.pass}개 이상, 구역마다 별 1개 이상을 모으면 다음 시대가 열립니다. 설정에서 모든 시대를 바로 열 수도 있습니다.</p><h2 class="sh">동료</h2><p>현대를 뺀 다섯 시대의 2, 4, 6구역을 처음 통과하면 한 명씩 합류합니다.</p><h2 class="sh">옷장</h2><p>별을 1개 받을 때마다 동료의 옷 한 벌을 고릅니다. 별을 1개 이상 받은 시대의 옷만 고를 수 있습니다. 옷은 겉모습만 바꿉니다.</p></section>
+  return `<section class="rule"><h2 class="sh">구역</h2>${cond(B)}<p>한 판은 100점이고 60점부터 통과입니다. 모든 판의 평균으로 급수를 매깁니다. 통과하지 못하면 체력이 1, 고난도 구간에서는 2 줄고 0이 되면 통과하지 못합니다. 다시 하면 놀이와 항목이 바뀌고 가장 좋은 기록만 남습니다.</p><h2 class="sh">시대</h2><p>별 ${full(B)}개 가운데 ${B.star.pass}개 이상, 구역마다 별 1개 이상을 모으면 그 시대의 그림자가 나타납니다. 그림자를 물리치면 시대의 창이 열려 다음 시대로 갑니다. 설정에서 모든 시대를 바로 열 수도 있습니다.</p><h2 class="sh">동료</h2><p>현대를 뺀 다섯 시대의 2, 4, 6구역을 처음 통과하면 한 명씩 합류합니다.</p><h2 class="sh">기예</h2><p>놀이 안의 덤과 마무리 솜씨로 오르는 점수입니다. 놀이마다 최고 기록과 메달이 남고 급수와 체력에는 영향이 없습니다. 그림자와 겨룰 때는 피해가 조금 커집니다.</p><h2 class="sh">옷장</h2><p>별을 1개 받을 때마다 동료의 옷 한 벌을 고릅니다. 별을 1개 이상 받은 시대의 옷만 고를 수 있습니다. 옷은 겉모습만 바꿉니다.</p></section>
   ${B.stages.map((st) => { const t = tally(B, S.star, st.id), ok = stageOpen(B, S.star, st.id); return `<section class="shelf rul"><h2>${st.name}<small>${ok ? `별 ${t.sum} / ${B.star.pass}${t.pass ? ' 통과' : ''}` : '잠김'}</small></h2><ul>${st.subs.map((v) => { const u = findSub(B, v.id), [lo, hi] = range(D, u); return `<li><button data-go="sub:${v.id}"><b>${v.id}</b><span>${v.name}</span>${S.star[v.id] === undefined ? `<small>${lo}~${hi}판 · ${v.team}명${v.mate ? ' · 새 동료' : ''}</small>` : stars(S.star[v.id])}</button></li>`; }).join('')}</ul></section>`; }).join('')}`;
 }
-export function train(D) { // 놀이 연습 목록
-  top('<h1>놀이 연습</h1>'); return `<p class="tip2">놀이 서른 가지를 골라서 합니다. 기록과 체력에 영향을 주지 않습니다.</p><div class="trainl">${IDS.map((g) => `<button class="way" data-train="${g}">${icon(g)}<b>${GAME[g][0]}</b><small>${esc(GAME[g][1])}</small></button>`).join('')}</div>`;
+const TITLE = [[80, '명인'], [55, '명수'], [30, '재주꾼'], [10, '손재주꾼'], [0, '견습']];
+export function train(D, S) { // 놀이 연습 목록
+  top('<h1>놀이 연습</h1>'); const v = IDS.map((g) => S.arts[g] ?? 0), sum = v.reduce((a, n) => a + (n ? 3 - RANK.findIndex((k) => n >= k) : 0) % 4, 0); return `<p class="tip2">놀이 서른 가지를 골라서 합니다. 별과 체력에는 영향이 없고 기예 기록은 남습니다.</p><p class="art8 sum8">${icon('flair')}칭호 <b>${TITLE.find(([n]) => sum >= n)[1]}</b><small>금 ${v.filter((n) => n >= 90).length} · 은 ${v.filter((n) => n >= 60 && n < 90).length} · 동 ${v.filter((n) => n >= 30 && n < 60).length}</small></p><div class="trainl">${IDS.map((g) => `<button class="way" data-train="${g}">${icon(g)}<b>${GAME[g][0]}${medal(S.arts[g] ?? 0)}</b><small>${esc(GAME[g][1])}${S.arts[g] ? `<br>기예 최고 ${S.arts[g]}` : ''}</small></button>`).join('')}</div>`;
 }

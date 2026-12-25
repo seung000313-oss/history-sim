@@ -1,6 +1,6 @@
 // 등각으로 그린 시대 지도와 유산 그림. SVG를 작은 캔버스에 옮겨 인물 그림과 같은 픽셀로 보이게 한다
 import { src, baseOf } from './art.js';
-const art = new Map(), done = new Map();
+const art = new Map(), done = new Map(); export const artOf = (k) => art.get(k);
 export const pixel = (key, svg, w, h, cls) => { art.set(key, svg); return `<canvas class="${cls}" data-art="${key}" width="${w}" height="${h}" aria-hidden="true"></canvas>`; };
 export function paint(root) { // 화면에 붙은 뒤 한 번 부른다
   for (const c of root.querySelectorAll('[data-art]')) { const svg = art.get(c.dataset.art).replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width="${c.width}" height="${c.height}"`), put = (im) => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); c.dataset.ok = 1; };
