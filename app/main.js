@@ -1,6 +1,6 @@
 import { $, $$, esc, icon, live, top, toast, SEED, loopCount } from './ui.js';
 import { IDS, index, makeRound, grade, fits } from '../core/games.js';
-import { newRun, choose, answer, advance, strike, round, hint, useSkill, coop, faceOf, auto, has, restOf } from '../core/run.js';
+import { newRun, choose, answer, advance, round, hint, useSkill, coop, faceOf, auto, has, restOf } from '../core/run.js';
 import { bondLevel } from '../core/bond.js';
 import { findSub, owned, nextSub, stageOpen, subOpen, settle, pairOf, crewSize, wear, takeSuit, hasSuit } from '../core/stage.js';
 import { empty } from '../core/save.js';
@@ -13,6 +13,8 @@ import * as DB from './store.js';
 import * as G from './past.js';
 import * as T from './tale.js';
 import * as A from './duel.js';
+import { raid, tally as sumUp } from './raid.js';
+import { lineup, suggest } from '../core/raid.js';
 import { due, told, foeTales } from '../core/story.js';
 import { shelf } from '../core/past.js';
 import { unlock as openLock } from './lock.js';
@@ -31,10 +33,10 @@ const FIND = { menu: K.menu, rules: U.rules, train: U.train, dex: K.dex, wrong: 
 function render() {
   P.stop(); setEra(0); const [k, v, w] = at.split(':'); try { sessionStorage.setItem('history-sim:at', at); } catch { /* 없어도 된다 */ }
   if (k === 'run') return S.run ? draw() : home(); if (k === 'practice') return practice(v); if (k === 'home') return home();
-  if (k === 'sub') { const u = findSub(D.B, v); if (!u) return home(); phase('sub'); setEra(u.stage); pick = pick.length ? pick.filter((m) => owned(D.B, S.star).includes(m)).slice(0, u.team) : []; if (u.team === 1) pick = [S.mate]; app.innerHTML = `<main class="page p-sub">${U.sub(D, S, v, pick)}</main>`; paint(app); return toTop(); }
+  if (k === 'sub') { const u = findSub(D.B, v); if (!u) return home(); phase('sub'); setEra(u.stage); pick = pick.filter((m) => (u.foe ? lineup : owned)(D.B, S.star).includes(m)).slice(0, u.team); if (u.team === 1) pick = [S.mate]; app.innerHTML = `<main class="page p-sub">${U.sub(D, S, v, pick)}</main>`; paint(app); return toTop(); }
   if (k === 'end' || !FIND[k]) return home(); if (k === 'gd' && D.guide.list.some((g) => g.z === v)) { S.guide = { ...S.guide, at: v }; keep(); } if (k === 'who') { S.read = { ...S.read, [v]: bondLevel(D.B, S.bond[v] ?? 0) }; } phase(k); app.innerHTML = `<main class="page p-${k}">${FIND[k](D, S, v, w)}</main>`; if (k === 'gd') paint(app); toTop(); G.mount(k);
 }
-function go(to) { if (to === at) return render(); const was = at; if (to === 'home') trail = []; else if (at !== 'end') trail.push(at); at = to; if (to.startsWith('sub:') && !was.startsWith('sub:')) pick = S.team; render(); if (was === 'home' && at !== 'home') history.pushState({ in: 1 }, ''); }
+function go(to) { if (to === at) return render(); const was = at; if (to === 'home') trail = []; else if (at !== 'end') trail.push(at); at = to; if (to.startsWith('sub:') && !was.startsWith('sub:')) pick = to[4] !== 'b' ? S.team : S.party.length ? suggest(D.B, S.star, S.party) : suggest(D.B, S.star); render(); if (was === 'home' && at !== 'home') history.pushState({ in: 1 }, ''); }
 function back() { const t = $('.tale [data-k=skip]', app); if (t) return t.click(); const c = $('.cover [data-act=stay]', app); if (c) return c.click(); at = trail.pop() ?? 'home'; if (at === 'run' && !S.run) at = 'home'; render(); }
 const hop = (to) => { at = to; render(); }, redraw = (sel) => { const y = app.scrollTop; render(); app.scrollTop = y; if (sel) $(sel, app)?.focus({ preventScroll: true }); }; // hop은 지나온 화면에 남기지 않고 옮긴다
 G.wire({ D, get S() { return S; }, get at() { return at; }, set(p) { S = { ...S, past: p }; keep(); }, go, hop, redraw });
@@ -58,14 +60,14 @@ function retell(id) { // 스토리 메뉴에서 다시 보기
   const [k, v] = id.split(':'); if (k === 'tab') return hop(`tales:${v}`); const x = k === 'g' ? D.guide.list.find((g) => g.z === v && g.scene) : k === 'ep' ? T.mine(D, id) : [...D.B.story, ...foeTales(D.B)].find((s) => s.id === id), was = document.body.dataset.phase; if (!x) return;
   phase('tale'); T.tell(app, { cast: D.cast, list: [k === 'g' ? T.scene(x) : k === 'ep' ? x : T.main(D.B, x)], sfx, onEnd() { phase(was); $(`[data-tale="${id}"]`, app)?.focus({ preventScroll: true }); } });
 }
-function begin(opt) { S.run = newRun(D.bank, D.B, S.log, S.tick, { seed: seed() + S.tick * (SEED === null ? 0 : 977), day: S.day, ...opt }); S.mate = opt.mate; S.draft = null; keep(); trail = opt.sub ? ['home', `sub:${opt.sub}`] : trail.filter((v) => v !== 'run'); if (!opt.sub && at !== 'run' && at !== 'end') trail.push(at); at = 'run'; render(); }
-const enter = (id, team) => { S.team = team.length > 1 ? team : S.team; const go9 = () => begin({ mate: team[0], team, sub: id }), l = id[0] === 'b' ? scene9('foe', id) : []; if (l.length) tale(l, go9); else go9(); };
+function begin(opt) { S.run = newRun(D.bank, D.B, S.log, S.tick, { seed: seed() + S.tick * (SEED === null ? 0 : 977), day: S.day, calm: S.set.calm, ...opt }); if (S.run.v === 1) S.mate = opt.mate; S.draft = null; keep(); trail = opt.sub ? ['home', `sub:${opt.sub}`] : trail.filter((v) => v !== 'run'); if (!opt.sub && at !== 'run' && at !== 'end') trail.push(at); at = 'run'; render(); }
+const enter = (id, team) => { if (id[0] === 'b') S.party = team; else S.team = team.length > 1 ? team : S.team; const go9 = () => begin({ mate: team[0], team, sub: id }), l = id[0] === 'b' ? scene9('foe', id) : []; if (l.length) tale(l, go9); else go9(); };
 const scene9 = (k, id) => foeTales(D.B).filter((x) => x.id === `${k}:${id[1]}` && !S.tale.includes(x.id)); // 그림자 장면은 처음 한 번만 저절로 나온다
 const step = () => { S.run = advance(D.bank, D.B, S.log, S.tick, S.run); keep(); draw(); };
 const eraOf = (s) => (s.sub ? findSub(D.B, s.sub).stage : 0);
 function draw() { // 파견 상태에 맞는 화면 하나를 그린다
   const s = S.run; if (!s) return home(); at = 'run'; setEra(eraOf(s)); toTop();
-  if (s.phase === 'route' || s.phase === 'rested') return route(s); if (s.phase === 'end') return finish(s); if (s.phase === 'judged') return step(); if (s.phase === 'duel') return clash(s);
+  if (s.v === 2) return s.phase === 'end' ? finish(s) : clash(s); if (s.phase === 'route' || s.phase === 'rested') return route(s); if (s.phase === 'end') return finish(s); if (s.phase === 'judged') return step();
   const x = round(D.bank, s), key = `${s.q.id}:${s.q.seed}`, play = () => P.start(app, { x, s: S.run, B: D.B, bank: D.bank, cast: D.cast, calm: S.set.calm, by: auto(D.B, S.log, S.run), onDone, draft: S.draft?.k === key ? S.draft.a : [], onDraft(a) { S.draft = a.length ? { k: key, a } : null; keep(); }, onHint() { const n = hint(S.run); if (n === S.run) return null; S.run = n; keep(); return n; }, onSkill: skill }); show(x, play);
 }
 function show(x, play) { // 처음 보는 놀이면 방법을 먼저 알린다
@@ -75,8 +77,8 @@ function skill(who) { // who가 없으면 협동
   const was = S.run, n = who ? useSkill(D.bank, D.B, S.log, S.tick, was, who) : coop(D.B, was); if (n === was) return null; S.run = n; keep();
   if (who) return { s: n, who: [who], text: `${D.cast[who].name}: ${D.cast[who].act[0]}`, redraw: n.q !== was.q ? draw : null }; const pair = pairOf(D.B, was.team), two = pair ?? was.team.slice(0, 2); return { s: n, who: two, text: `${two.map((m) => D.cast[m].name).join(', ')} 협동${pair ? ': 재도전까지' : ''}` };
 }
-function clash(s) { // 놀이 사이에 날아오는 공격
-  P.stop(); phase('duel'); const f = findSub(D.B, s.sub).foe; A.duel(app, { s, f, n: s.log.length, who: s.mate, cast: D.cast, calm: S.set.calm, sfx, onEnd(hit) { if (at !== 'run' || S.run?.phase !== 'duel' || S.run.log.length !== s.log.length) return; S.run = strike(D.bank, D.B, S.log, S.tick, S.run, hit); keep(); draw(); } });
+function clash(s) { // 그림자와의 레이드. 상태는 늘 S.run에 두고 저장은 raid가 정한 때에만 한다
+  P.stop(); phase('raid'); raid(app, { B: D.B, s, cast: D.cast, sfx, onState(n, save) { if (at !== 'run') return; S.run = n; if (save && n.phase !== 'end') keep(); }, onEnd(n) { if (at !== 'run' || S.run !== n) return; finish(n); } });
 }
 function skillUp(g, v) { const best = S.arts[g] ?? 0, fresh = v > best; if (fresh) S.arts = { ...S.arts, [g]: v }; return { v, best: Math.max(best, v), fresh: fresh && v >= 30 }; } // 놀이마다 기예 최고 기록을 남긴다
 async function onDone(a, art = 0) {
@@ -91,17 +93,17 @@ function route(s) {
 }
 function beaten(s, ev) { // 그림자를 물리친 뒤. 이야기, 시대의 창, 다음 시대의 지도 순서로 이어진다
   phase('fall'); at = 'end'; trail = []; const f = findSub(D.B, s.sub).foe, n = f.stage + 1, last = n > D.B.stages.length, on = () => document.body.dataset.phase !== 'home', map = () => { shown = last ? f.stage : n; home(); }, open = () => { if (!ev.foe.first || last) { toast(last ? '여섯 그림자를 모두 물리쳤습니다' : '그림자를 다시 물리쳤습니다'); return map(); } phase('gate'); A.gate(app, { B: D.B, stage: n, team: s.team ?? [s.mate], sfx, onEnd: () => { if (on()) map(); } }); };
-  setEra(f.stage); A.fall(app, { f, who: s.mate, cast: D.cast, sfx, onEnd() { if (!on()) return; const l = scene9('won', s.sub); if (l.length) tale(l, open); else open(); } });
+  setEra(f.stage); A.fall(app, { f, team: s.team, sfx, onEnd() { if (!on()) return; phase('tally'); sumUp(app, { B: D.B, s, cast: D.cast, gain: ev.gain, sfx, onNext() { const l = scene9('won', s.sub); if (l.length) tale(l, open); else open(); } }); toTop(); } });
 }
 function finish(s) {
-  P.stop(); const team = s.team ?? [s.mate], lv = (v) => team.map((m) => bondLevel(D.B, v.bond[m] ?? 0)), was = lv(S), e = settle(D.B, S, s); S = e.S; keep(); if (e.ev.foe?.win) return beaten(s, e.ev); const now = lv(S), rose = team.filter((_, i) => now[i] > was[i]); at = 'end'; trail = s.sub ? ['home', `sub:${s.sub}`] : trail; if (e.ev.star === null) return list(s, rose, e.ev);
+  P.stop(); const team = s.team ?? [s.mate], lv = (v) => team.map((m) => bondLevel(D.B, v.bond[m] ?? 0)), was = lv(S), e = settle(D.B, S, s); S = e.S; keep(); if (e.ev.foe?.win) return beaten(s, e.ev); if (e.ev.foe) { at = 'end'; trail = ['home', `sub:${s.sub}`]; phase('tally'); sumUp(app, { B: D.B, s, cast: D.cast, gain: e.ev.gain, sfx, onNext: () => go('home'), onAgain: ACT.retry }); return toTop(); } const now = lv(S), rose = team.filter((_, i) => now[i] > was[i]); at = 'end'; trail = s.sub ? ['home', `sub:${s.sub}`] : trail; if (e.ev.star === null) return list(s, rose, e.ev);
   const ev = e.ev, u = findSub(D.B, s.sub), next = nextSub(D.B, S.star), fresh = next !== s.sub && S.star[next] === undefined ? next : null;
   const leave = () => { if (ev.passed && !S.star[`b${u.stage}`]) { at = 'home'; trail = []; go(`sub:b${u.stage}`); toast('그림자가 나타났습니다'); } else if (fresh) { at = 'home'; trail = []; go(`sub:${fresh}`); } else go('home'); };
   after = () => { const l = due(D.B, S).filter((x) => x.id === s.sub); if (l.length) return tale(l, after); if (!ev.mate) return leave(); const who = ev.mate; ev.mate = null; phase('join'); U.join(app, { D, who, sfx, onNext: leave }); };
   const show = () => { phase('clear'); U.clear(app, { D, u, ev, bond: rose, bonds: S.bond, next: fresh || ev.passed, sfx, onNext: () => after(), onAgain: () => { if (ev.mate) return after(); at = 'home'; trail = []; go(`sub:${s.sub}`); }, onList: () => list(s, rose, ev, show) }); }; show();
 }
 function list(s, rose, ev, ret = null) { // 한 판마다의 기록. 체력이 다했거나 연습이 끝났을 때는 이 화면으로 끝난다
-  phase('end'); const p = D.cast[s.mate], well = s.clear; top(`<h1>${ret ? '놀이 기록' : s.concept ? '연습 끝' : s.clear ? '파견 완료' : s.foe !== undefined ? '그림자에게 밀렸다' : '조기 귀환'}</h1>`);
+  phase('end'); const p = D.cast[s.mate], well = s.clear; top(`<h1>${ret ? '놀이 기록' : s.concept ? '연습 끝' : s.clear ? '파견 완료' : '조기 귀환'}</h1>`);
   app.innerHTML = `<main class="page end">${ret ? '' : `<div class="duo"><div class="fig">${portrait(s.mate, { mood: well ? 'happy' : 'hurt', name: p.name })}</div><div><p class="bub"><b>${p.name}</b>${esc(p[well ? 'good' : 'bad'][s.log.length % 3])}</p><dl class="nums mini"><div><dt>점수</dt><dd>${ev.score}<small>점</small></dd></div><div><dt>통과</dt><dd>${ev.ok}<small> / ${ev.all}</small></dd></div></dl></div></div>`}${rose.map((m) => `<p class="unlock">${icon('star')}${D.cast[m].name} 호감도 ${bondLevel(D.B, S.bond[m])}</p>`).join('')}<ul class="done">${s.log.map((l) => { const q = D.bank.byId.get(l.id), x = makeRound(D.bank, l.g, l.id, l.k, l.v), ok = l.s >= D.B.ok; return `<li class="${ok ? 'ok' : 'no'}"><details><summary>${icon(ok ? 'ok' : 'no')}<span>${esc(q.n)}<small>${P.GAME[l.g][0]} · ${Math.round(l.s * 100)}점${l.x ? ' · 평균에서 뺌' : ''}</small></span></summary>${K.model(q, D.bank)}${x ? P.with3(D.bank, x) : ''}</details></li>`; }).join('')}</ul><div class="foot">${ret ? '<button class="btn pri" data-k="ret">결과로 돌아가기</button>' : s.sub ? '<button class="btn pri" data-act="retry">다시 도전</button>' : '<button class="btn pri" data-act="back">돌아가기</button>'}</div></main>`; toTop();
   $('[data-k=ret]', app)?.addEventListener('click', ret);
 }
@@ -124,7 +126,7 @@ function watch(sw) { // 새 판을 받으면 첫 화면에서 저절로 바꾼�
   sw.register('sw.js').catch(() => {}); document.addEventListener('visibilitychange', () => { if (!document.hidden) sw.getRegistration().then((r) => r?.update()).catch(() => {}); });
 }
 const ACT = {
-  home: () => go('home'), back, resume: () => { go('run'); }, next: step, depart: () => { const id = at.split(':')[1]; if (pick.length === crewSize(D.B, S.star, findSub(D.B, id))) enter(id, [...pick]); }, retry: () => { const id = trail.at(-1)?.split(':')[1]; at = 'home'; trail = []; go(id ? `sub:${id}` : 'home'); },
+  party: () => { const y = app.scrollTop; pick = suggest(D.B, S.star); render(); app.scrollTop = y; $('[data-act=party]', app)?.focus({ preventScroll: true }); }, home: () => go('home'), back, resume: () => { go('run'); }, next: step, depart: () => { const id = at.split(':')[1]; if (pick.length === crewSize(D.B, S.star, findSub(D.B, id))) enter(id, [...pick]); }, retry: () => { const id = trail.at(-1)?.split(':')[1]; at = 'home'; trail = []; go(id ? `sub:${id}` : 'home'); },
   talk: () => { const p = D.cast[S.mate]; line++; $('#talk').innerHTML = `<b>${p.name}</b>${esc(p.hi[line % 3])}`; live(p.hi[line % 3]); $('.desk .fig').innerHTML = portrait(S.mate, { mood: [warm(S.mate), 2, 3][line % 3], name: p.name }); },
   save: async () => { const r = await DB.copy(S); if (r.ok) return toast('저장했습니다. 이어하기 링크를 복사했습니다.'); if (at !== 'load') go('load'); const t = $('#code'); t.value = r.text; t.select(); $('#mvmsg').textContent = '저장했습니다. 이 창에서는 자동 복사가 막혀 있습니다. 위 링크를 길게 눌러 복사하십시오.'; },
   install: async () => { if (!prompt) return go('install'); const p = prompt; prompt = null; await p.prompt(); render(); },
@@ -162,7 +164,7 @@ addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') ??
 const fromLink = async () => { const h = location.hash; if (!h.startsWith('#s=')) return false; history.replaceState(history.state, '', location.pathname + location.search); return restore(h); };
 addEventListener('hashchange', fromLink);
 try {
-  const lock = document.body.dataset.lock, [cast, balance, stages, skins, map, story, foes, guide] = await Promise.all(['cast', 'balance', 'stages', 'skins', 'map', 'story', 'boss', 'guide'].map(load)), [bank, old] = lock ? await openLock(app, lock, ['bank', 'past']) : await Promise.all(['bank', 'past'].map(load)), B = { ...balance, stages, story, foes, past: shelf(old) }; Object.assign(D, { bank: index(bank, B.past), cast, B, guide }); setCast(cast, skins); setWorn(() => S?.wear ?? {}); P.setLand(map);
+  const lock = document.body.dataset.lock, [cast, balance, stages, skins, map, story, foes, guide, fight] = await Promise.all(['cast', 'balance', 'stages', 'skins', 'map', 'story', 'boss', 'guide', 'raid'].map(load)), [bank, old] = lock ? await openLock(app, lock, ['bank', 'past']) : await Promise.all(['bank', 'past'].map(load)), B = { ...balance, raid: fight, stages, story, foes, past: shelf(old) }; Object.assign(D, { bank: index(bank, B.past), cast, B, guide }); setCast(cast, skins); setWorn(() => S?.wear ?? {}); P.setLand(map);
   S = await DB.boot(D); setSound(S.set.sound); setMusic(S.set.music); setTune(eraNow); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = findSub(B, nextSub(B, S.star)).stage; let was = ''; try { was = sessionStorage.getItem('history-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
   const link = location.hash.startsWith('#s='), quick = SEED !== null && !new URLSearchParams(location.search).has('title'); // 검사용 주소(seed)는 시작 화면을 건너뛴다
   if (link || quick || was === 'again' || (was === 'run' && S.run) || was.startsWith('gd:')) { home(); if (!(await fromLink())) { if (was === 'run' && S.run) ACT.resume(); else if (was.startsWith('gd:')) { go(was); trail = ['menu', 'guide']; } } } else start(); // 화면이 저절로 새로고침돼도 하던 문제와 읽던 장으로 돌아온다
