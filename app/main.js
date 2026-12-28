@@ -67,7 +67,7 @@ const step = () => { S.run = advance(D.bank, D.B, S.log, S.tick, S.run); keep();
 const eraOf = (s) => (s.sub ? findSub(D.B, s.sub).stage : 0);
 function draw() { // 파견 상태에 맞는 화면 하나를 그린다
   const s = S.run; if (!s) return home(); at = 'run'; setEra(eraOf(s)); toTop();
-  if (s.v === 2) return s.phase === 'end' ? finish(s) : clash(s); if (s.phase === 'route' || s.phase === 'rested') return route(s); if (s.phase === 'end') return finish(s); if (s.phase === 'judged') return step();
+  if (s.v === 3) return s.phase === 'end' ? finish(s) : clash(s); if (s.phase === 'route' || s.phase === 'rested') return route(s); if (s.phase === 'end') return finish(s); if (s.phase === 'judged') return step();
   const x = round(D.bank, s), key = `${s.q.id}:${s.q.seed}`, play = () => P.start(app, { x, s: S.run, B: D.B, bank: D.bank, cast: D.cast, calm: S.set.calm, by: auto(D.B, S.log, S.run), onDone, draft: S.draft?.k === key ? S.draft.a : [], onDraft(a) { S.draft = a.length ? { k: key, a } : null; keep(); }, onHint() { const n = hint(S.run); if (n === S.run) return null; S.run = n; keep(); return n; }, onSkill: skill }); show(x, play);
 }
 function show(x, play) { // 처음 보는 놀이면 방법을 먼저 알린다

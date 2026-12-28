@@ -17,7 +17,7 @@ export const alive = (s) => s.team.filter((m) => s.m[m].hp > 0), won = (s) => s.
 const pace = (B, s) => (s.buf[1] === false ? 1 - B.raid.buff.foeFast : 1), rest = (B, s) => Math.round(B.raid.rest[s.part] * B.raid.hz * pace(B, s));
 
 export function newRaid(B, { seed, mate, team, sub, day = 1, calm = false }) {
-  const s = { v: 2, seed: seed >>> 0, mate, sub, day, team, calm, phase: 'raid', t: 0, part: 0, clear: false, foe: B.raid.foes[sub].hp, m: Object.fromEntries(team.map((m) => [m, { hp: maxHp(B, m), cd: 0, sh: 0, lock: 0, sum: 0, aid: 0 }])), fx: {}, cast: null, next: 0, beat: B.raid.beat * B.raid.hz, turn: 0, buf: [null, null], fix: null, link: { l: [], t: 0 }, rnd: seed >>> 0, hits: 0, breaks: 0, log: [], best: 0, bond: 0, own: {}, act: [], paid: [] };
+  const s = { v: 3, seed: seed >>> 0, mate, sub, day, team, calm, phase: 'raid', t: 0, part: 0, clear: false, foe: B.raid.foes[sub].hp, m: Object.fromEntries(team.map((m) => [m, { hp: maxHp(B, m), cd: 0, sh: 0, lock: 0, sum: 0, aid: 0 }])), fx: {}, cast: null, next: 0, beat: B.raid.beat * B.raid.hz, turn: 0, buf: [null, null], fix: null, link: { l: [], t: 0 }, rnd: seed >>> 0, hits: 0, breaks: 0, log: [], best: 0, bond: 0, own: {}, act: [], paid: [] };
   return { ...s, next: rest(B, s) };
 }
 const copy = (s) => ({ ...s, m: Object.fromEntries(s.team.map((k) => [k, { ...s.m[k] }])), fx: { ...s.fx }, cast: s.cast && { ...s.cast }, buf: [...s.buf], fix: s.fix && { ...s.fix, miss: [...s.fix.miss] }, link: { l: [...s.link.l], t: s.link.t } });
@@ -26,8 +26,9 @@ function wound(B, s, who, n, ev) { // 동료가 맞는다. 보호막이 먼저 �
   const m = s.m[who], f = s.fx; if (m.hp <= 0) return; let v = Math.max(1, Math.round(n * foeOf(B, s).atk * B.raid.roles[roleOf(B, who)].cut * (s.buf[0] === false ? 1 + B.raid.buff.foeAtk : 1) * (f.guard ? 1 - f.guard[0] : 1) * (1 + Math.max(0, s.t / B.raid.hz - B.raid.fury[0]) * B.raid.fury[1])));
   const got = Math.min(m.sh, v); m.sh -= got; v -= got; m.hp = Math.max(0, m.hp - v); ev.push(['hurt', who, v, got]); if (m.hp <= 0) { m.sh = 0; m.lock = 0; if (f.taunt?.[0] === who) delete f.taunt; ev.push(['down', who]); }
 }
+const sway = (B, s) => 1 - B.raid.swing + (s.foe * 31 + s.t * 7919) % 1201 / 1200 * 2 * B.raid.swing; // 같은 공격도 피해가 위아래로 6%까지 달라진다. 상태에서 계산하므로 다시 해도 같은 값이다
 function deal(B, s, who, n, ev, kind = 'hit') { // 보스가 맞는다. 단계의 끝 체력 밑으로는 내려가지 않는다
-  const f = s.fx, v = Math.min(s.foe - (s.part < 2 ? floor(B, s) : 0), Math.max(1, Math.round(n * (1 + (f.atk?.[0] ?? 0) + (s.buf[0] ? B.raid.buff.atk : 0)) * (1 + (f.weak?.[0] ?? 0))))); if (v <= 0) return; s.foe -= v; if (who) s.m[who].sum += v; ev.push([kind, who, v]);
+  const f = s.fx, v = Math.min(s.foe - (s.part < 2 ? floor(B, s) : 0), Math.max(1, Math.round(n * sway(B, s) * (1 + (f.atk?.[0] ?? 0) + (s.buf[0] ? B.raid.buff.atk : 0)) * (1 + (f.weak?.[0] ?? 0))))); if (v <= 0) return; s.foe -= v; if (who) s.m[who].sum += v; ev.push([kind, who, v]);
 }
 function shake(B, s, n, ev) { // 기술을 끊는 막대
   const c = s.cast; if (!c?.need) return; c.brk = Math.min(c.need, c.brk + n); if (c.brk < c.need) return; s.cast = null; s.next = rest(B, s) + 20; s.fx.gap = [1, B.raid.daze * B.raid.hz]; s.breaks++; ev.push(['break', c.i]);
@@ -93,11 +94,11 @@ export function onward(B, was) { // 다음 단계. 쓰러진 동료가 일어나
   for (const m of s.team) { const v = s.m[m], M = maxHp(B, m); v.hp = v.hp > 0 ? Math.min(M, v.hp + Math.round(M * B.raid.rally)) : Math.round(M * B.raid.wake); v.lock = 0; v.cd = 0; } return s;
 }
 export function cleanRaid(B, r) { // 저장값 검사. 하나라도 이상하면 버린다
-  const int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi, R = B.raid.foes[r?.sub]; if (!r || r.v !== 2 || !R || !['raid', 'fix', 'fixed'].includes(r.phase) || !Array.isArray(r.team) || r.team.length !== B.raid.team || new Set(r.team).size !== r.team.length || !r.team.every((m) => Object.hasOwn(B.skill, m)) || r.team[0] !== r.mate) return null;
+  const int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi, R = B.raid.foes[r?.sub]; if (!r || r.v !== 3 || !R || !['raid', 'fix', 'fixed'].includes(r.phase) || !Array.isArray(r.team) || r.team.length !== B.raid.team || new Set(r.team).size !== r.team.length || !r.team.every((m) => Object.hasOwn(B.skill, m)) || r.team[0] !== r.mate) return null;
   if (!int(r.seed, 2 ** 32) || !int(r.rnd, 2 ** 32) || !int(r.day, 1e5) || !int(r.t, 1e6) || !int(r.part, r.phase === 'raid' ? 2 : 1) || !int(r.foe, R.hp) || !r.foe || !int(r.next, 1e3) || !int(r.beat, 1e3) || !int(r.turn, 1e4) || !int(r.hits, 1e4) || !int(r.breaks, 1e4) || typeof r.calm !== 'boolean') return null;
   if (r.foe > Math.ceil(R.hp * (3 - r.part) / 3) || (r.phase === 'raid' ? r.foe <= (r.part < 2 ? floor(B, r) : 0) : r.foe !== floor(B, r))) return null;
-  if (!r.team.every((m) => { const v = r.m?.[m]; return v && int(v.hp, maxHp(B, m)) && int(v.cd, 300) && int(v.sh, 500) && int(v.lock, 300) && int(v.sum, 1e5) && int(v.aid, 1e5); }) || !r.team.some((m) => r.m[m].hp)) return null;
-  const F = r.fx && typeof r.fx === 'object' ? r.fx : null, num = (v) => Number.isFinite(v) && v >= 0 && v <= 200; if (!F || !Object.entries(F).every(([k, v]) => ['weak', 'gap', 'dot', 'slow', 'atk', 'guard', 'hot', 'taunt'].includes(k) && Array.isArray(v) && (k === 'taunt' ? r.team.includes(v[0]) : num(v[0])) && int(v[1], 300) && (!['dot', 'hot'].includes(k) || r.team.includes(v[2])))) return null;
+  if (!r.team.every((m) => { const v = r.m?.[m]; return v && int(v.hp, maxHp(B, m)) && int(v.cd, 300) && int(v.sh, 1e6) && int(v.lock, 300) && int(v.sum, 1e9) && int(v.aid, 1e9); }) || !r.team.some((m) => r.m[m].hp)) return null;
+  const F = r.fx && typeof r.fx === 'object' ? r.fx : null, num = (v) => Number.isFinite(v) && v >= 0 && v <= 1e6; if (!F || !Object.entries(F).every(([k, v]) => ['weak', 'gap', 'dot', 'slow', 'atk', 'guard', 'hot', 'taunt'].includes(k) && Array.isArray(v) && (k === 'taunt' ? r.team.includes(v[0]) : num(v[0])) && int(v[1], 300) && (!['dot', 'hot'].includes(k) || r.team.includes(v[2])))) return null;
   const c = r.cast; if (c !== null && (!c || r.phase !== 'raid' || !int(c.i, 2) || !int(c.t, 300) || !int(c.all, 300) || !int(c.need, 200) || !int(c.brk, 200) || (['aim', 'bind'].includes(R.moves[c.i][1]) ? !r.team.includes(c.who) : c.who !== null))) return null;
   if (!Array.isArray(r.buf) || r.buf.length !== 2 || !r.buf.every((v, i) => (i < r.part || (i === r.part && r.phase === 'fixed') ? typeof v === 'boolean' : v === null))) return null;
   if (!Array.isArray(r.link?.l) || !r.link.l.every((m) => r.team.includes(m)) || !int(r.link.t, 300)) return null; const x = r.fix; if (r.phase === 'raid' ? x !== null : !x || !int(x.left, B.raid.fix.sec * B.raid.hz) || !int(x.got, 4) || !int(x.bad, 99) || !Array.isArray(x.miss) || !x.miss.every((v) => int(v, 5))) return null;

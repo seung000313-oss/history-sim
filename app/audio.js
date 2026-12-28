@@ -53,6 +53,9 @@ const SFX = {
 Object.assign(SFX, { // 이야기에서 쓰는 소리
   press: () => { noise(0.08, 0.2); tone(110, 70, 0.2, 0.4); setTimeout(() => ctx && on && tone(1200, 900, 0.05, 0.06, 'square'), 120); }, rumble: () => { noise(0.7, 0.16); tone(60, 38, 0.8, 0.4); }, bell: () => { tone(330, 326, 1.8, 0.16); tone(662, 656, 1.2, 0.06); }, latch: () => { tone(190, 90, 0.1, 0.4); setTimeout(() => ctx && on && tone(130, 60, 0.16, 0.45), 130); }, whistle: () => { tone(1800, 1900, 0.12, 0.08); setTimeout(() => ctx && on && tone(1800, 1950, 0.2, 0.08), 190); }, whoosh: () => { noise(0.22, 0.1); tone(200, 520, 0.2, 0.05); }, drip: () => { tone(900, 1500, 0.08, 0.1); }, thunder: () => { noise(0.9, 0.24); tone(80, 40, 0.9, 0.35, 'triangle'); },
 });
+Object.assign(SFX, { // 레이드의 무기와 타격
+  bow: () => { noise(0.05, 0.05); tone(820, 260, 0.09, 0.07, 'triangle'); }, shot: () => { noise(0.09, 0.13); tone(190, 60, 0.1, 0.16); }, boom: () => { noise(0.22, 0.1); tone(120, 52, 0.24, 0.18); }, hit: () => { noise(0.04, 0.1); tone(230, 80, 0.07, 0.16, 'square'); }, smash: () => { noise(0.15, 0.3); tone(140, 36, 0.3, 0.5); tone(720, 120, 0.08, 0.1, 'square'); },
+});
 let streak = 0; export const setStreak = (n) => { streak = Math.min(7, n); }; // 연달아 맞히면 맞음 소리가 한 음씩 높아진다
 SFX.good = () => { const f = 660 * 1.0595 ** [0, 2, 4, 7, 9, 12, 14, 16][streak]; tone(f, f * 1.5, 0.16, 0.16, 'triangle'); };
 // 배경 음악. 시대마다 다섯 음을 뜯는 소리로 천천히 잇는다. 효과음이 나거나 대사가 나올 때는 줄인다(덕킹)
