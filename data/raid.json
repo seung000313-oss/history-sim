@@ -1,6 +1,7 @@
 {
  "team": 4, "lend": "fire", "hz": 10, "chain": 6, "step": 0.15, "blast": 90000, "blastBrk": 40, "gapUp": 1.6, "rally": 0.3, "wake": 0.4, "fury": [60, 0.02],
  "swing": 0.06,
+ "wield": {"yellow": 0, "first": 0, "lift": 0, "fire": 0, "fall": 1, "lock": 1, "noise": 1, "blue": 2, "mach": 2, "teach": 2, "exit": 2, "gas": 3, "chem": 3, "mask": 3, "heat": 4, "elec": 4, "risk": 5},
  "arms": [
   ["활", "bow", "고구려 무용총 벽화에도 말을 타고 활을 쏘는 사람이 나옵니다"],
   ["쇠뇌", "xbow", "시위를 걸어 두었다가 방아쇠를 당겨 쏘는 활입니다. 고려군이 썼습니다"],
