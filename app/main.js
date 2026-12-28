@@ -3,6 +3,8 @@ import { IDS, index, makeRound, grade, fits } from '../core/games.js';
 import { newRun, choose, answer, advance, round, hint, useSkill, coop, faceOf, auto, has, restOf } from '../core/run.js';
 import { bondLevel } from '../core/bond.js';
 import { findSub, owned, nextSub, stageOpen, subOpen, settle, pairOf, crewSize, wear, takeSuit, hasSuit } from '../core/stage.js';
+import { buy, place, reward } from '../core/housing.js';
+import { housing } from './housing.js';
 import { empty } from '../core/save.js';
 import { portrait, chibi, setCast, setEra, setWorn, eraNow } from './art.js';
 import { paint } from './scene.js';
@@ -29,7 +31,7 @@ const keep = () => { DB.keep(S); }, seed = () => SEED ?? crypto.getRandomValues(
 const LEGAL = ['개인 학습용으로 만든 비공식 창작물입니다. 국사편찬위원회, 한국사능력검정시험, HoYoverse(COGNOSPHERE)와 「원신」과 제휴하거나 승인을 받지 않았습니다. 언급한 명칭과 상표는 각 권리자의 것입니다.', '등장인물의 이름과 이야기는 새로 지었고 그림은 이미지 생성 도구로 만들었습니다. 실존 인물이나 다른 작품의 인물이 아닙니다. 시대마다 나오는 그림자는 기록 속 인물의 이름을 빌린 허구이며 그림자의 말도 지어냈습니다. 지도의 건물과 유물은 특징만 살려 새로 그렸으며 실제 모습과 다릅니다.', '기출문제 아카이브의 발문, 선지, 정답은 한국사능력검정시험 기출이며 저작권은 국사편찬위원회에 있습니다(공공누리 제4유형). 놀이에 나오는 설명은 새로 썼습니다.', '사실과 다른 내용이 있을 수 있습니다. 시험 준비에는 교과서와 우리역사넷 같은 공식 자료를 함께 확인하십시오. 급수는 이 게임 안의 점수이며 실제 시험 결과를 보장하지 않습니다.', '학습 기록은 이 기기의 브라우저에만 저장되고 외부로 보내지 않습니다. 기출문제 아카이브의 자료 그림은 CBT문제은행(cbtbank.kr)에서 불러옵니다. 이어하기 링크에는 학습 기록이 들어 있습니다. 글꼴: Pretendard, Galmuri (SIL OFL 1.1).'];
 
 // 화면 이동. at은 지금 화면, trail은 지나온 화면이다
-const FIND = { menu: K.menu, rules: U.rules, train: U.train, dex: K.dex, wrong: K.wrong, people: K.people, closet: K.closet, guide: K.guide, gd: K.chapter, stat: K.stat, load: K.load, sets: K.settings, con: K.concept, who: K.person, install: () => K.install(!!prompt), past: G.past, card: G.card, tales: T.tales, set: G.set, gq: G.gq, ready: G.ready, real: G.real, res: G.res };
+const FIND = { housing, menu: K.menu, rules: U.rules, train: U.train, dex: K.dex, wrong: K.wrong, people: K.people, closet: K.closet, guide: K.guide, gd: K.chapter, stat: K.stat, load: K.load, sets: K.settings, con: K.concept, who: K.person, install: () => K.install(!!prompt), past: G.past, card: G.card, tales: T.tales, set: G.set, gq: G.gq, ready: G.ready, real: G.real, res: G.res };
 function render() {
   P.stop(); setEra(0); const [k, v, w] = at.split(':'); try { sessionStorage.setItem('history-sim:at', at); } catch { /* 없어도 된다 */ }
   if (k === 'run') return S.run ? draw() : home(); if (k === 'practice') return practice(v); if (k === 'home') return home();
@@ -82,7 +84,7 @@ function clash(s) { // 그림자와의 레이드. 상태는 늘 S.run에 두고 
 }
 function skillUp(g, v) { const best = S.arts[g] ?? 0, fresh = v > best; if (fresh) S.arts = { ...S.arts, [g]: v }; return { v, best: Math.max(best, v), fresh: fresh && v >= 30 }; } // 놀이마다 기예 최고 기록을 남긴다
 async function onDone(a, art = 0) {
-  const x = round(D.bank, S.run), r = answer(D.bank, D.B, S.log, S.tick, S.run, a, art); if (!r.result) return; const rec = r.result.retry ? null : skillUp(x.game, art); S.run = r.s; S.log = r.log; S.tick = r.tick; S.draft = null; keep();
+  const x = round(D.bank, S.run), r = answer(D.bank, D.B, S.log, S.tick, S.run, a, art); if (!r.result) return; const rec = r.result.retry ? null : skillUp(x.game, art); if(rec){const gain=reward(S.housing,art,r.result.ok);S.housing=gain.h;rec.points=gain.points;} S.run = r.s; S.log = r.log; S.tick = r.tick; S.draft = null; keep();
   if (r.result.retry) { phase('again'); const q = S.run.q, who = S.run.team.find((m) => D.B.act[m] === (r.result.fresh ? 'redo' : 'retry')) ?? S.run.team[0]; await P.cutin(app, { who: [who], text: r.result.fresh ? '다른 항목으로 다시' : '새 문제로 한 번 더', cast: D.cast }); if (at === 'run' && S.run?.q === q) draw(); return; }
   sfx(r.result.ok ? 'good' : 'bad'); phase('report'); top(P.hud(r.s, D.B)); P.verdict(app, { r: r.result, x, s: S.run, cast: D.cast, B: D.B, bank: D.bank, art: rec, onNext: step });
 }
@@ -111,7 +113,7 @@ let drillN = 0;
 function practice(g) { // 기록을 남기지 않는 놀이 연습. 열린 시대에서 낸다
   if (!IDS.includes(g)) return back(); const open = D.B.stages.filter((st) => stageOpen(D.B, S.star, st.id)).map((st) => st.id); let x = null;
   for (const some of [true, false]) { const all = D.bank.items.filter((q) => (!some || open.includes(Number(q.z[0]))) && fits(D.bank, g, Number(q.z[0]), q)); for (let i = 0; !x && all.length && i < 40; i++) { const q = all[(seed() + drillN++ * 37) % all.length]; x = makeRound(D.bank, g, q.id, seed() % 1e6 + drillN, Number(q.z[0])); } } if (!x) return back();
-  let s = { mate: S.mate, node: { kind: 'train' }, hints: 1, log: Array(drillN % 3), hp: 5, max: 5, combo: 0, phase: 'play', q: { id: x.id } }; const play = () => P.start(app, { x, s, B: D.B, bank: D.bank, cast: D.cast, calm: S.set.calm, onHint: () => (s = { ...s, hints: 0, hinted: true }), onDone(a, art = 0) { const rec = skillUp(g, art); keep(); const score = grade(x, a), ok = score >= D.B.ok; sfx(ok ? 'good' : 'bad'); phase('report'); P.verdict(app, { r: { ok, score, hurt: 0 }, x, s, cast: D.cast, B: D.B, bank: D.bank, train: true, art: rec, onNext: () => practice(g) }); } }); setEra(Number(D.bank.byId.get(x.id).z[0])); show(x, play);
+  let s = { mate: S.mate, node: { kind: 'train' }, hints: 1, log: Array(drillN % 3), hp: 5, max: 5, combo: 0, phase: 'play', q: { id: x.id } }; const play = () => P.start(app, { x, s, B: D.B, bank: D.bank, cast: D.cast, calm: S.set.calm, onHint: () => (s = { ...s, hints: 0, hinted: true }), onDone(a, art = 0) { const prior=S.arts[g]??0, rec=skillUp(g, art), score=grade(x,a), ok=score>=D.B.ok; const gain=reward(S.housing,art,ok,true,prior); S.housing=gain.h; rec.points=gain.points; keep(); sfx(ok ? 'good' : 'bad'); phase('report'); P.verdict(app, { r: { ok, score, hurt: 0 }, x, s, cast: D.cast, B: D.B, bank: D.bank, train: true, art: rec, onNext: () => practice(g) }); } }); setEra(Number(D.bank.byId.get(x.id).z[0])); show(x, play);
 }
 async function restore(text, quiet) { // 링크나 코드에서 기록을 읽는다. 이 기기에 기록이 있으면 어느 쪽을 쓸지 묻는다
   const v = await DB.parse(text), msg = (t) => { const m = $('#mvmsg'); if (m) m.textContent = t; else toast(t); }; if (!v) { if (!quiet) msg('링크가 올바르지 않습니다. 처음부터 끝까지 복사했는지 확인하십시오.'); return false; }
@@ -126,6 +128,8 @@ function watch(sw) { // 새 판을 받으면 첫 화면에서 저절로 바꾼�
   sw.register('sw.js').catch(() => {}); document.addEventListener('visibilitychange', () => { if (!document.hidden) sw.getRegistration().then((r) => r?.update()).catch(() => {}); });
 }
 const ACT = {
+  'house-buy': (b) => {if(at!=='housing')return;const r=buy(S.housing,b.dataset.item);if(!r.ok)return;S.housing=r.h;keep();sfx('good');toast('구매하여 숙소에 배치했습니다.');redraw();},
+  'house-place': (b) => {if(at!=='housing')return;const h=place(S.housing,b.dataset.item);if(h===S.housing)return;S.housing=h;keep();redraw();},
   party: () => { const y = app.scrollTop; pick = suggest(D.B, S.star); render(); app.scrollTop = y; $('[data-act=party]', app)?.focus({ preventScroll: true }); }, home: () => go('home'), back, resume: () => { go('run'); }, next: step, depart: () => { const id = at.split(':')[1]; if (pick.length === crewSize(D.B, S.star, findSub(D.B, id))) enter(id, [...pick]); }, retry: () => { const id = trail.at(-1)?.split(':')[1]; at = 'home'; trail = []; go(id ? `sub:${id}` : 'home'); },
   talk: () => { const p = D.cast[S.mate]; line++; $('#talk').innerHTML = `<b>${p.name}</b>${esc(p.hi[line % 3])}`; live(p.hi[line % 3]); $('.desk .fig').innerHTML = portrait(S.mate, { mood: [warm(S.mate), 2, 3][line % 3], name: p.name }); },
   save: async () => { const r = await DB.copy(S); if (r.ok) return toast('저장했습니다. 이어하기 링크를 복사했습니다.'); if (at !== 'load') go('load'); const t = $('#code'); t.value = r.text; t.select(); $('#mvmsg').textContent = '저장했습니다. 이 창에서는 자동 복사가 막혀 있습니다. 위 링크를 길게 눌러 복사하십시오.'; },

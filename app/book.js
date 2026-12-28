@@ -21,7 +21,7 @@ export function menu(D, S) { // 공략집을 맨 위에 크게 두고, 비슷한
   const n = spare(D.B, S), L = D.guide.list, g = L.find((v) => v.z === S.guide.at), row = ([k, i, t]) => `<button class="row" data-go="${k}">${icon(i)}<b>${t}</b></button>`;
   const group = (t, l) => `<section class="mg"><h2>${t}</h2><div style="--n:${l.length}">${l.map(([k, i, b, s]) => `<button data-go="${k}">${icon(i)}<b>${b}</b>${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div></section>`;
   return `${top('메뉴', 'home')}<button class="gbook" data-go="guide"><i aria-hidden="true">${TOME}</i><b>한국사 공략집</b><span>${g ? `${g.z === '0' ? '' : `${g.z} `}${esc(g.t)}까지 폄` : '처음 배우는 사람을 위한 이야기책'}</span><em class="meter"><u style="width:${pct(S.guide.r.length, L.length)}%"></u></em></button>
-  ${group('기출공부', [['past', 'fact', '기출문제 아카이브'], ['dex', 'book', '요약 노트'], ['wrong', 'redo', '오답']])}${group('튜토리얼', [['train', 'play', '놀이 연습'], ['rules', 'flag', '별과 급수']])}${group('캐릭터', [['people', 'people', '인물'], ['closet', 'suit', '스킨', n ? `${n}벌 고르기` : '']])}
+  ${group('기출공부', [['past', 'fact', '기출문제 아카이브'], ['dex', 'book', '요약 노트'], ['wrong', 'redo', '오답']])}${group('튜토리얼', [['train', 'play', '놀이 연습'], ['rules', 'flag', '별과 급수']])}${group('캐릭터', [['people', 'people', '인물'], ['closet', 'suit', '스킨', n ? `${n}벌 고르기` : ''], ['housing','flair','복구반 숙소','기예 포인트로 꾸미기']])}
   <nav class="menu">${[['tales', 'book', '스토리'], ['stat', 'chart', '기록'], ['load', 'link', '저장과 복구'], ['sets', 'gear', '설정']].map(row).join('')}${document.documentElement.classList.contains('app') ? '' : `<button class="row" data-act="install">${icon('down')}<b>앱으로 설치</b></button>`}<button class="row" data-act="refresh">${icon('sync')}<b>새로고침</b></button></nav>`;
 }
 // 한국사 공략집. 처음 배우는 사람이 차례대로 읽는 책이다

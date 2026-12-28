@@ -1,6 +1,7 @@
 // 때와 곳, 짝을 따지는 열 가지 놀이의 덤. 공용 손도 여기에 둔다
 import { $, $$, anim } from './ui.js';
 import { burst, mid } from './games1.js';
+import { routeCoins, nearPath } from '../core/housing.js';
 import * as P from './props.js';
 export const FLAIR = {};
 const GOLD = ['#ffd400', '#fff3c4', '#c9a24a'];
@@ -15,10 +16,16 @@ FLAIR.slot = (host, x, c, G) => { // 자리를 한 번에 정하면 점수. 맞�
     for (let i = 0; i < (c.calm ? 32 : 20) && k < 7 && !(i > 10 && !k); i++) await c.wait(0.1); if (k && k < 7) c.fun('덜 말렸다', k * 3); await c.wait(0.3); };
 };
 
-FLAIR.map = (host, x, c, G) => { // 걸어간 길에 놓인 엽전을 줍는다. 다른 고을을 거쳐 돌아가면 더 줍는다
-  const land = $('.land6', host), man = $('.walk6', host), C = [[30, 18], [62, 26], [38, 40], [68, 48], [30, 56], [52, 62], [70, 70], [36, 78]].map(([a, b], i) => ({ a, b, e: add(land, 'coin6', i === 4 ? P.scroll() : P.coin(c.era), `left:${a}%;top:${b}%`), v: i === 4 ? 14 : 6, n: i === 4 ? '옛 지도' : '엽전' })); let P0 = [46, 97], n = 0;
-  add(land, 'sail6', P.paperboat()); host.addEventListener('click', (e) => { if (!e.target.closest('[data-k]')) return; const to = [parseFloat(man.style.left), parseFloat(man.style.top)], [a, b] = P0, dx = to[0] - a, dy = to[1] - b, L = dx * dx + dy * dy; if (!L) return; for (const o of [...C]) { const u = Math.max(0, Math.min(1, ((o.a - a) * dx + (o.b - b) * dy) / L)), d = Math.hypot(a + dx * u - o.a, b + dy * u - o.b); if (d > 7) continue; C.splice(C.indexOf(o), 1); c.after(u * 0.4, () => { c.fun(++n > 3 ? '엽전 부자' : o.n, o.v, mid(o.e, G)); c.sfx('high'); go(o.e, [{ transform: 'none' }, { transform: 'translateY(-26px)', opacity: 0 }], 300).then(() => o.e.remove()); }); } P0 = to; });
-  c.hear('good', () => { const [X, Y] = mid(man, G); c.fun('장승이 반긴다', 12, [X, Y - 30]); quick(c, 16, '축지법'); });
+FLAIR.map = (host, x, c, G) => {
+  const land = $('.land6', host), man = $('.walk6', host), svg = $('svg',land), vb = svg.viewBox.baseVal;
+  const points = $$('.pin3',land).map(pin=>{const p=$('circle',pin);return [Number(p.getAttribute('cx'))/vb.width*100,Number(p.getAttribute('cy'))/vb.height*100];});
+  const C=routeCoins(points).map(o=>{const e=document.createElement('button');e.type='button';e.className='coin6';e.setAttribute('aria-label','경로 엽전 줍기');e.style.cssText=`left:${o.a}%;top:${o.b}%`;e.innerHTML=P.coin(c.era);land.append(e);return {...o,e};});
+  let prev=[46,97], n=0;
+  function take(o){if(o.got||c.dead)return;o.got=true;o.e.disabled=true;const [X,Y]=mid(o.e,G);c.fun(++n>3?'길 탐색 완료':'엽전',o.v,[X,Y],true);c.sfx('high');go(o.e,[{transform:'none'},{transform:'translateY(-20px)',opacity:0}],240).then(()=>o.e.remove());}
+  for(const o of C)o.e.addEventListener('click',e=>{e.stopPropagation();take(o);});
+  c.hear('mapMove',to=>{for(const o of C)if(nearPath([o.a,o.b],prev,to))take(o);prev=to;});
+  add(land,'sail6',P.paperboat());
+  c.hear('good',()=>{c.fun('고을 찾기 성공',18,mid(man,G));quick(c,12,'길눈 밝다');});
 };
 
 FLAIR.dig = (host, x, c, G) => { // 흙 속에 작은 유물이 넷 더 묻혀 있다. 조금만 걷고 알아보면 점수가 크다
