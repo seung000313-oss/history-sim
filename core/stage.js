@@ -1,6 +1,7 @@
 // 스테이지, 별, 새 동료. 별은 스테이지마다 따로 남고 가장 좋았던 기록만 쓴다
 import { gains } from './bond.js';
 import { points } from './run.js';
+import {bossDrop,cleanHousing} from './housing.js';
 const foeOf = (B, id) => B.foes.find((f) => f.id === id), siege = (B, id) => { const f = foeOf(B, id), st = f && B.stages[f.stage - 1]; return f ? { id, name: f.name, foe: f, games: st.games, boss: st.boss, q: 1, zones: [], team: B.raid.team, stage: st.id, i: st.subs.length, lv: st.id } : null; }; // 그림자와 싸우는 자리. 언제나 네 명이 간다
 export const findSub = (B, id) => { if (/^b\d$/.test(id)) return siege(B, id); for (const st of B.stages) { const i = st.subs.findIndex((u) => u.id === id); if (i >= 0) return { games: st.games, boss: st.boss, q: B.q, ...st.subs[i], stage: st.id, i, lv: st.id }; } return null; };
 export const inField = (field, topic) => topic.some((t) => field.includes(t));
@@ -34,7 +35,7 @@ export function settle(B, S, run) { // 끝난 근무를 저장값에 옮기고 �
   const n = { ...S, best: Math.max(S.best, run.best), day: S.day + (drill ? 0 : 1), clears: S.clears + (!drill && run.clear ? 1 : 0), run: null, draft: null }, ev = { ok, all, pts: p, score: score(p.got, p.all), team, star: null, was: null, mate: null, passed: false, foe: null };
   const pay = (star, was) => { ev.gain = gains(B, run, star, was); n.bond = { ...S.bond }; for (const m of team) if (!u?.foe || owned(B, S.star).includes(m)) n.bond[m] = (S.bond[m] ?? 0) + ev.gain[m]; else delete ev.gain[m]; };
   if (!u) { pay(null); return { S: n, ev }; }
-  if (u.foe) { const was = S.star[u.id]; ev.foe = { win: run.clear, first: run.clear && !was }; if (run.clear) n.star = { ...S.star, [u.id]: 1 }; pay(run.clear ? 3 : null, was ? 3 : undefined); return { S: n, ev }; }
+  if (u.foe) { const was = S.star[u.id]; ev.foe = { win: run.clear, first: run.clear && !was }; if (run.clear) { n.star = { ...S.star, [u.id]: 1 }; const drops=bossDrop(S.housing??cleanHousing(null),u.id,true); n.housing=drops.h; ev.drops=drops.items; } pay(run.clear ? 3 : null, was ? 3 : undefined); return { S: n, ev }; }
   if (run.clear) {
     ev.star = starOf(B, p.got, p.all); ev.was = S.star[u.id] ?? null; n.star = { ...S.star, [u.id]: Math.max(ev.was ?? 0, ev.star) };
     if (u.mate && ev.was === null) ev.mate = u.mate; ev.cloth = starSum(B, n.star) - starSum(B, S.star); ev.passed = !tally(B, S.star, u.stage).pass && tally(B, n.star, u.stage).pass;

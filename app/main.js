@@ -1,10 +1,10 @@
 import { $, $$, esc, icon, live, top, toast, SEED, loopCount } from './ui.js';
-import { IDS, index, makeRound, grade, fits } from '../core/games.js';
+import { IDS, index, makeRound, makeStoredRound, grade, fits } from '../core/games.js';
 import { newRun, choose, answer, advance, round, hint, useSkill, coop, faceOf, auto, has, restOf } from '../core/run.js';
 import { bondLevel } from '../core/bond.js';
 import { findSub, owned, nextSub, stageOpen, subOpen, settle, pairOf, crewSize, wear, takeSuit, hasSuit } from '../core/stage.js';
-import { buy, place, reward } from '../core/housing.js';
-import { housing } from './housing.js';
+import { buy, place, reward, moveFurniture, storeFurniture, moveRug, moveWall, toggleResident } from '../core/housing.js';
+import { housing,setHouseTab,selectHouseItem } from './housing.js';
 import { empty } from '../core/save.js';
 import { portrait, chibi, setCast, setEra, setWorn, eraNow } from './art.js';
 import { paint } from './scene.js';
@@ -95,7 +95,7 @@ function route(s) {
 }
 function beaten(s, ev) { // 그림자를 물리친 뒤. 이야기, 시대의 창, 다음 시대의 지도 순서로 이어진다
   phase('fall'); at = 'end'; trail = []; const f = findSub(D.B, s.sub).foe, n = f.stage + 1, last = n > D.B.stages.length, on = () => document.body.dataset.phase !== 'home', map = () => { shown = last ? f.stage : n; home(); }, open = () => { if (!ev.foe.first || last) { toast(last ? '여섯 그림자를 모두 물리쳤습니다' : '그림자를 다시 물리쳤습니다'); return map(); } phase('gate'); A.gate(app, { B: D.B, stage: n, team: s.team ?? [s.mate], sfx, onEnd: () => { if (on()) map(); } }); };
-  setEra(f.stage); A.fall(app, { f, team: s.team, sfx, onEnd() { if (!on()) return; phase('tally'); sumUp(app, { B: D.B, s, cast: D.cast, gain: ev.gain, sfx, onNext() { const l = scene9('won', s.sub); if (l.length) tale(l, open); else open(); } }); toTop(); } });
+  setEra(f.stage); A.fall(app, { f, team: s.team, sfx, onEnd() { if (!on()) return; phase('tally'); sumUp(app, { B: D.B, s, cast: D.cast, gain: ev.gain, drops:ev.drops, sfx, onNext() { const l = scene9('won', s.sub); if (l.length) tale(l, open); else open(); } }); toTop(); } });
 }
 function finish(s) {
   P.stop(); const team = s.team ?? [s.mate], lv = (v) => team.map((m) => bondLevel(D.B, v.bond[m] ?? 0)), was = lv(S), e = settle(D.B, S, s); S = e.S; keep(); if (e.ev.foe?.win) return beaten(s, e.ev); if (e.ev.foe) { at = 'end'; trail = ['home', `sub:${s.sub}`]; phase('tally'); sumUp(app, { B: D.B, s, cast: D.cast, gain: e.ev.gain, sfx, onNext: () => go('home'), onAgain: ACT.retry }); return toTop(); } const now = lv(S), rose = team.filter((_, i) => now[i] > was[i]); at = 'end'; trail = s.sub ? ['home', `sub:${s.sub}`] : trail; if (e.ev.star === null) return list(s, rose, e.ev);
@@ -106,7 +106,7 @@ function finish(s) {
 }
 function list(s, rose, ev, ret = null) { // 한 판마다의 기록. 체력이 다했거나 연습이 끝났을 때는 이 화면으로 끝난다
   phase('end'); const p = D.cast[s.mate], well = s.clear; top(`<h1>${ret ? '놀이 기록' : s.concept ? '연습 끝' : s.clear ? '파견 완료' : '조기 귀환'}</h1>`);
-  app.innerHTML = `<main class="page end">${ret ? '' : `<div class="duo"><div class="fig">${portrait(s.mate, { mood: well ? 'happy' : 'hurt', name: p.name })}</div><div><p class="bub"><b>${p.name}</b>${esc(p[well ? 'good' : 'bad'][s.log.length % 3])}</p><dl class="nums mini"><div><dt>점수</dt><dd>${ev.score}<small>점</small></dd></div><div><dt>통과</dt><dd>${ev.ok}<small> / ${ev.all}</small></dd></div></dl></div></div>`}${rose.map((m) => `<p class="unlock">${icon('star')}${D.cast[m].name} 호감도 ${bondLevel(D.B, S.bond[m])}</p>`).join('')}<ul class="done">${s.log.map((l) => { const q = D.bank.byId.get(l.id), x = makeRound(D.bank, l.g, l.id, l.k, l.v), ok = l.s >= D.B.ok; return `<li class="${ok ? 'ok' : 'no'}"><details><summary>${icon(ok ? 'ok' : 'no')}<span>${esc(q.n)}<small>${P.GAME[l.g][0]} · ${Math.round(l.s * 100)}점${l.x ? ' · 평균에서 뺌' : ''}</small></span></summary>${K.model(q, D.bank)}${x ? P.with3(D.bank, x) : ''}</details></li>`; }).join('')}</ul><div class="foot">${ret ? '<button class="btn pri" data-k="ret">결과로 돌아가기</button>' : s.sub ? '<button class="btn pri" data-act="retry">다시 도전</button>' : '<button class="btn pri" data-act="back">돌아가기</button>'}</div></main>`; toTop();
+  app.innerHTML = `<main class="page end">${ret ? '' : `<div class="duo"><div class="fig">${portrait(s.mate, { mood: well ? 'happy' : 'hurt', name: p.name })}</div><div><p class="bub"><b>${p.name}</b>${esc(p[well ? 'good' : 'bad'][s.log.length % 3])}</p><dl class="nums mini"><div><dt>점수</dt><dd>${ev.score}<small>점</small></dd></div><div><dt>통과</dt><dd>${ev.ok}<small> / ${ev.all}</small></dd></div></dl></div></div>`}${rose.map((m) => `<p class="unlock">${icon('star')}${D.cast[m].name} 호감도 ${bondLevel(D.B, S.bond[m])}</p>`).join('')}<ul class="done">${s.log.map((l) => { const q = D.bank.byId.get(l.id), x = makeStoredRound(D.bank, l.g, l.id, l.k, l.v), ok = l.s >= D.B.ok; return `<li class="${ok ? 'ok' : 'no'}"><details><summary>${icon(ok ? 'ok' : 'no')}<span>${esc(q.n)}<small>${P.GAME[l.g][0]} · ${Math.round(l.s * 100)}점${l.x ? ' · 평균에서 뺌' : ''}</small></span></summary>${K.model(q, D.bank)}${x ? P.with3(D.bank, x) : ''}</details></li>`; }).join('')}</ul><div class="foot">${ret ? '<button class="btn pri" data-k="ret">결과로 돌아가기</button>' : s.sub ? '<button class="btn pri" data-act="retry">다시 도전</button>' : '<button class="btn pri" data-act="back">돌아가기</button>'}</div></main>`; toTop();
   $('[data-k=ret]', app)?.addEventListener('click', ret);
 }
 let drillN = 0;
@@ -128,8 +128,16 @@ function watch(sw) { // 새 판을 받으면 첫 화면에서 저절로 바꾼�
   sw.register('sw.js').catch(() => {}); document.addEventListener('visibilitychange', () => { if (!document.hidden) sw.getRegistration().then((r) => r?.update()).catch(() => {}); });
 }
 const ACT = {
-  'house-buy': (b) => {if(at!=='housing')return;const r=buy(S.housing,b.dataset.item);if(!r.ok)return;S.housing=r.h;keep();sfx('good');toast('구매하여 숙소에 배치했습니다.');redraw();},
+  'house-buy': (b) => {if(at!=='housing')return;const r=buy(S.housing,b.dataset.item);if(!r.ok)return;S.housing=r.h;keep();sfx('good');selectHouseItem(b.dataset.item);redraw();},
   'house-place': (b) => {if(at!=='housing')return;const h=place(S.housing,b.dataset.item);if(h===S.housing)return;S.housing=h;keep();redraw();},
+  'house-tab': (b) => {if(at!=='housing')return;setHouseTab(b.dataset.item);redraw();},
+  'house-select': (b) => {if(at!=='housing'||!S.housing.owned.includes(b.dataset.item))return;selectHouseItem(b.dataset.item);redraw();$('.house-editor',app)?.scrollIntoView({block:'nearest'});},
+  'house-deselect': () => {if(at!=='housing')return;selectHouseItem(null);redraw();},
+  'house-move': (b) => {if(at!=='housing')return;const h=moveFurniture(S.housing,b.dataset.item,Number(b.dataset.x),Number(b.dataset.y));if(h===S.housing)return;S.housing=h;keep();redraw();},
+  'house-store': (b) => {if(at!=='housing')return;const h=storeFurniture(S.housing,b.dataset.item);if(h===S.housing)return;S.housing=h;keep();redraw();},
+  'house-rug': (b) => {if(at!=='housing')return;const h=moveRug(place(S.housing,b.dataset.item),Number(b.dataset.x),Number(b.dataset.y));if(h===S.housing)return;S.housing=h;keep();redraw();},
+  'house-wall': (b) => {if(at!=='housing')return;const h=moveWall(place(S.housing,b.dataset.item),b.dataset.side);if(h===S.housing)return;S.housing=h;keep();redraw();},
+  'house-resident': (b) => {if(at!=='housing')return;const h=toggleResident(S.housing,b.dataset.item,owned(D.B,S.star),[S.mate,...S.team]);if(h===S.housing)return;S.housing=h;keep();redraw();},
   party: () => { const y = app.scrollTop; pick = suggest(D.B, S.star); render(); app.scrollTop = y; $('[data-act=party]', app)?.focus({ preventScroll: true }); }, home: () => go('home'), back, resume: () => { go('run'); }, next: step, depart: () => { const id = at.split(':')[1]; if (pick.length === crewSize(D.B, S.star, findSub(D.B, id))) enter(id, [...pick]); }, retry: () => { const id = trail.at(-1)?.split(':')[1]; at = 'home'; trail = []; go(id ? `sub:${id}` : 'home'); },
   talk: () => { const p = D.cast[S.mate]; line++; $('#talk').innerHTML = `<b>${p.name}</b>${esc(p.hi[line % 3])}`; live(p.hi[line % 3]); $('.desk .fig').innerHTML = portrait(S.mate, { mood: [warm(S.mate), 2, 3][line % 3], name: p.name }); },
   save: async () => { const r = await DB.copy(S); if (r.ok) return toast('저장했습니다. 이어하기 링크를 복사했습니다.'); if (at !== 'load') go('load'); const t = $('#code'); t.value = r.text; t.select(); $('#mvmsg').textContent = '저장했습니다. 이 창에서는 자동 복사가 막혀 있습니다. 위 링크를 길게 눌러 복사하십시오.'; },

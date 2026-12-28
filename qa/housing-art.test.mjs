@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.location={search:''};globalThis.requestAnimationFrame=()=>0;
+const {CATALOG,cleanHousing,buy,place}=await import('../core/housing.js');
+const {itemPicture,roomMarkup}=await import('../app/housing-room.js');
+const {setCast}=await import('../app/art.js');
+const {readFileSync}=await import('node:fs');
+const cast=JSON.parse(readFileSync(new URL('../data/cast.json',import.meta.url)));
+const skins=JSON.parse(readFileSync(new URL('../data/skins.json',import.meta.url)));
+setCast(cast,skins);
+test('all catalog thumbnails render concrete geometry without invalid data',()=>{for(const item of CATALOG){const svg=itemPicture(item);assert.match(svg,/^<svg/);assert.match(svg,/<(?:polygon|path|ellipse)/);assert.ok(!/NaN|undefined|Infinity/.test(svg),item.id);}});
+test('expanded room contains six selected original sprites, acquired ground objects and editable cells',()=>{let h=cleanHousing({v:1,earned:1000,owned:[],placed:{}},{},{b1:1,b3:1});h=place(h,'b1-victory');h=buy(h,'e2-ewer').h;h={...h,residents:['red','blue','yellow','first','lift','fire']};const html=roomMarkup({cast},{housing:h},'b1-victory');assert.equal((html.match(/data-resident=/g)||[]).length,6);assert.equal((html.match(/data-furniture=/g)||[]).length,5);assert.equal((html.match(/data-act="house-move"/g)||[]).length,21);assert.match(html,/data-furniture="b1-victory"/);assert.ok(!/NaN|undefined|Infinity/.test(html));});

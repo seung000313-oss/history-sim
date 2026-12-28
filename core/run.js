@@ -1,6 +1,6 @@
 // 한 번의 파견. 갈림길 네 번과 마무리로 끝난다. 상태는 저장할 수 있는 값으로만 이루어진다.
 import { rng } from './rng.js';
-import { IDS, makeRound, grade, fits } from './games.js';
+import { IDS, makeRound, makeStoredRound, newRoundSeed, grade, fits } from './games.js';
 import { pickOne, stock } from './deck.js';
 import { findSub, inField, pairOf } from './stage.js';
 import { earn, bondLevel } from './bond.js';
@@ -13,42 +13,50 @@ export function auto(B, log, s) { // 판이 열릴 때 특성으로 저절로 �
   if (old && !old[3]) add('note', 'veil'); if (n.kind === 'boss' && n.left >= B.boss - 1) add('deduce', 'veil'); if (s.log.length && s.log.at(-1).s < B.ok) add('meddle', 'cut'); if (n.kind === 'risk') add('scout', 'cut'); return out;
 }
 const open = (B, log, s) => ({ ...s, fx: { ...s.fx, ...Object.fromEntries(auto(B, log, s).map(([, v]) => [v, true])) } });
+const noRound = s => ({...s, phase:'end', q:null, clear:false});
 const held = (s) => (s.fx?.next ? { next: true } : {}); // 항목을 바꿔도 다음 판의 준비는 남는다
 export const topic = (bank, q) => ['e' + q.z[0], bank.groups[q.g][1]]; // 시대와 분야. 동료의 담당과 비교한다
 export const fields = (bank, B, s) => (s.q ? (s.team ?? []).filter((m) => inField(B.field[m], topic(bank, bank.byId.get(s.q.id)))) : []);
 export function newRun(bank, B, log, tick, { seed, mate, team = null, sub = null, concept = null, day = 1, calm = false }) {
   const u = sub ? findSub(B, sub) : null; if (u?.foe) return newRaid(B, { seed, mate, team, sub, day, calm }); const crew = u && u.lv > 1 ? team ?? [mate] : null, me = { mate, team: crew }, max = B.hp + (has(B, me, 'armor') ? 1 : 0);
   const s = { v: 1, seed: seed >>> 0, mate, sub, concept, day, hp: max, max, hints: (crew ? 0 : B.hints) + (has(B, me, 'hint') ? 2 : 0) + (has(B, me, 'mark') ? 1 : 0), combo: 0, best: 0, bond: 0, own: {}, act: [], paid: [], step: 0, phase: 'route', opts: [], node: null, q: null, log: [], games: [], ...(crew ? { team: crew, use: Object.fromEntries(crew.map((m) => [m, 2])), gauge: 0 } : {}) };
-  if (!concept) return { ...s, opts: route(bank, B, s) };
-  const t = { ...s, phase: 'play', node: { kind: 'drill', left: 5 } }; return open(B, log, { ...t, q: next(bank, B, log, tick, t) });
+  if (!concept) {const opts=route(bank,B,s);return opts.length?{...s,opts}:noRound(s);}
+  const t = { ...s, phase: 'play', node: { kind: 'drill', left: 5 } }, q=next(bank,B,log,tick,t); return q?open(B,log,{...t,q}):noRound(t);
 }
 export const level = (B, s) => (s.sub ? findSub(B, s.sub).lv : Number(s.concept[0]));
 function plan(B, s) { // 이 판에 낼 놀이와 구역. 구역을 다 쓰면 같은 시대의 앞 구역을 복습한다
-  if (s.sub) { const u = findSub(B, s.sub), st = B.stages[u.stage - 1]; return { games: u.games, boss: u.boss, zones: u.zones, back: st.subs.slice(0, u.i).flatMap((v) => v.zones) }; }
-  const st = B.stages[Number(s.concept[0]) - 1]; return { games: st.games, boss: st.boss, zones: [s.concept], back: [] };
+  if (s.sub) { const u = findSub(B, s.sub), st = B.stages[u.stage - 1]; return { games: u.games, boss: u.boss, zones: u.zones, back: st.subs.slice(0, u.i).flatMap((v) => v.zones), review: st.subs.flatMap(v=>v.zones) }; }
+  const st = B.stages[Number(s.concept[0]) - 1]; return { games: st.games, boss: st.boss, zones: [s.concept], back: [], review: st.subs.flatMap(v=>v.zones) };
 }
-function route(bank, B, s) { // 갈림길에 놀이 두 개와, 두 번째·네 번째에는 쉼터나 고난도 구간을 놓는다
-  const p = plan(B, s), u = findSub(B, s.sub), r = rng(s.seed + s.step * 7919 + 1), able = p.games.filter((g) => stock(bank, g, p.zones, u.lv) >= u.q), fresh = able.filter((g) => !s.games.includes(g)), l = r.shuffle(fresh.length >= 3 ? fresh : able), out = l.slice(0, 2).map((game) => ({ kind: 'work', game }));
-  if (s.step % 2 === 0 && l[2]) out.push({ kind: 'risk', game: l[2] }); if (s.step % 2 === 1 || has(B, s, 'guide')) out.push({ kind: 'rest' }); return out;
+function route(bank,B,s) { // 현재 구역 우선, 부족하면 같은 시대 복습·다른 놀이로 대체한다.
+ const p=plan(B,s),u=findSub(B,s.sub),r=rng(s.seed+s.step*7919+1),back=[...new Set([...p.zones,...p.back])],review=[...new Set(p.review)];
+ let able=[];for(const [games,zones,min] of [[p.games,p.zones,u.q],[p.games,back,u.q],[p.games,p.zones,1],[p.games,back,1],[p.games,review,1],[IDS,review,1]]){
+  able=games.filter(g=>stock(bank,g,zones,u.lv)>=min);if(able.length)break;
+ }
+ if(!able.length)return [];
+ const fresh=able.filter(g=>!s.games.includes(g)),l=r.shuffle(fresh.length>=3?fresh:able),out=l.slice(0,2).map(game=>({kind:'work',game}));
+ if(s.step%2===0&&l[2])out.push({kind:'risk',game:l[2]});if(s.step%2===1||has(B,s,'guide'))out.push({kind:'rest'});return out;
 }
 function next(bank, B, log, tick, s, skip = []) { // 마무리와 연습에서는 한 번 한 놀이를 뒤로 미룬다
   const r = rng(s.seed + s.log.length * 104729 + s.step * 31 + 5 + skip.length * 13), p = plan(B, s), lv = level(B, s), n = s.node, used = [...s.log.map((l) => l.id), ...skip], late = (l) => { const done = s.log.slice(-4).map((v) => v.g); return r.shuffle(l).sort((a, b) => done.includes(a) - done.includes(b)); }, want = n.kind === 'boss' ? late(p.boss) : n.kind === 'drill' ? late(p.games) : [n.game], more = r.shuffle(p.games.filter((g) => !want.includes(g)));
-  for (const [zones, off] of [[p.zones, used], [p.back, used], [[...p.zones, ...p.back], [...used.slice(-3), ...skip]]]) for (const game of [...want, ...more]) { // 놀이보다 새 항목을 먼저 지킨다
-    const q = pickOne(bank, log, tick, { game, zones, used: off, r, lv }); for (let k = 0; q && k < 9; k++) { const seed = Math.floor(r.next() * 2 ** 31); if (makeRound(bank, game, q.id, seed, lv)) return { game, id: q.id, seed, lv }; }
+  // 기존 놀이·구역과 미출제 항목이 최우선. 영점 stock일 때만 같은 시대 복습을 허용.
+  const nearby=[...new Set([...p.zones,...p.back])], review=[...new Set(p.review)], wanted=[...want,...more], extra=IDS.filter(g=>!wanted.includes(g));
+  for(const [games,zones,off] of [[wanted,p.zones,used],[wanted,p.back,used],[wanted,nearby,[...used.slice(-3),...skip]],[wanted,review,used],[wanted,review,[...used.slice(-3),...skip]],[extra,review,used],[wanted,review,skip],[extra,review,skip]])for(const game of games){
+    const attempted=[...off];for(let pick=0;pick<3;pick++){const q=pickOne(bank,log,tick,{game,zones,used:attempted,r,lv});if(!q)break;for(let k=0;k<9;k++){const seed=newRoundSeed(r);if(makeRound(bank,game,q.id,seed,lv))return {game,id:q.id,seed,lv};}attempted.push(q.id);}
   }
   return null;
 }
 export const restOf = (B, s) => B.rest + (has(B, s, 'nurse') ? 1 : 0);
-export const round = (bank, s) => (s.q ? makeRound(bank, s.q.game, s.q.id, s.q.seed, s.q.lv) : null);
+export const round = (bank, s) => (s.q ? makeStoredRound(bank, s.q.game, s.q.id, s.q.seed, s.q.lv) : null);
 export function choose(bank, B, log, tick, s, i) {
   const o = s.opts[i]; if (s.phase !== 'route' || !o) return s;
   if (o.kind === 'rest') return { ...s, hp: Math.min(s.max, s.hp + restOf(B, s)), phase: 'rested', node: o };
-  const t = { ...s, node: { ...o, left: findSub(B, s.sub).q }, phase: 'play', games: [...s.games, o.game] }; return open(B, log, { ...t, q: next(bank, B, log, tick, t) });
+  const t={...s,node:{...o,left:findSub(B,s.sub).q},phase:'play',games:[...s.games,o.game]},q=next(bank,B,log,tick,t);return q?open(B,log,{...t,q}):noRound(t);
 }
 export function hint(s) { return s.phase === 'play' && s.hints > 0 && !s.hinted ? { ...s, hints: s.hints - 1, hinted: true } : s; }
 function remade(bank, B, s) { // 같은 항목으로 할 수 있는 다른 놀이 하나
   const p = plan(B, s), r = rng(s.q.seed + 77), l = r.shuffle([...new Set([...p.games, ...p.boss])].filter((g) => g !== s.q.game && fits(bank, g, s.q.lv, bank.byId.get(s.q.id))));
-  for (const game of l) for (let k = 0; k < 9; k++) { const seed = Math.floor(r.next() * 2 ** 31); if (makeRound(bank, game, s.q.id, seed, s.q.lv)) return { ...s.q, game, seed }; } return null;
+  for (const game of l) for (let k = 0; k < 9; k++) { const seed = newRoundSeed(r); if (makeRound(bank, game, s.q.id, seed, s.q.lv)) return { ...s.q, game, seed }; } return null;
 }
 const final = (s) => s.node.kind === 'boss' && s.node.left === 1, spent = (s, who) => (s.team ?? []).filter((m) => m !== who && s.use[m] < 2).sort((a, b) => s.use[a] - s.use[b])[0];
 const CAN = { // 지금 써서 얻는 것이 있을 때만 단추가 켜진다
@@ -76,7 +84,7 @@ export function coop(B, s) { // 두 사람이 함께 쓰는 기술. 짝이 맞�
 export function answer(bank, B, log, tick, s, a) {
   if (s.phase !== 'play' || !s.q) return { s, log, tick, result: null };
   const x = round(bank, s), score = grade(x, a), ok = score >= B.ok - 1e-9, old = log[s.q.id] ?? [0, 0, 0, false], T = tick + 1, fx = s.fx ?? {};
-  if (!ok && fx.retry) { const seed = [1, 2, 3, 4, 5, 6].map((k) => s.q.seed + k).find((v) => makeRound(bank, s.q.game, s.q.id, v, s.q.lv)) ?? s.q.seed; return { s: { ...s, fx: { ...fx, retry: false }, q: { ...s.q, seed } }, log, tick, result: { ok: false, score, retry: true, hurt: 0 } }; }
+  if (!ok && fx.retry) { const seed = [1, 2, 3, 4, 5, 6].map((k) => s.q.seed + k).find((v) => makeStoredRound(bank, s.q.game, s.q.id, v, s.q.lv)) ?? s.q.seed; return { s: { ...s, fx: { ...fx, retry: false }, q: { ...s.q, seed } }, log, tick, result: { ok: false, score, retry: true, hurt: 0 } }; }
   if (!ok && fx.redo) { // 놓친 판을 없던 일로 하고 새 항목으로 다시 한다. 틀린 것은 복습하도록 남긴다
     const l = { ...log, [s.q.id]: [old[0] + 1, old[1], T, false] }, q = next(bank, B, l, T, s, [s.q.id]), { redo, veil, cut, twin, ...left } = fx; if (q) return { s: open(B, l, { ...s, q, fx: left, hinted: false }), log: l, tick: T, result: { ok, score, retry: true, fresh: true, hurt: 0 } };
   }
@@ -98,12 +106,12 @@ export function answer(bank, B, log, tick, s, a) {
 export function advance(bank, B, log, tick, s, skip = []) {
   if (s.phase === 'judged') {
     if (s.hp <= 0) return { ...s, phase: 'end', q: null, clear: false };
-    if (s.node.left > 0) { const q = next(bank, B, log, tick, s, skip); if (q) return open(B, log, { ...s, phase: 'play', q }); }
+    if(s.node.left>0){const q=next(bank,B,log,tick,s,skip);return q?open(B,log,{...s,phase:'play',q}):noRound(s);}
     if (s.node.kind === 'boss' || s.node.kind === 'drill') return { ...s, phase: 'end', q: null, clear: true };
   } else if (s.phase !== 'rested') return s;
   const t = { ...s, step: s.step + 1, q: null, node: null };
-  if (t.step >= B.steps) { const u = { ...t, node: { kind: 'boss', left: B.boss }, phase: 'play', hp: Math.min(t.max, t.hp + (has(B, t, 'prep') ? 1 : 0)) }; return open(B, log, { ...u, q: next(bank, B, log, tick, u, skip) }); }
-  return { ...t, phase: 'route', opts: route(bank, B, t) };
+  if (t.step >= B.steps) { const u = { ...t, node: { kind: 'boss', left: B.boss }, phase: 'play', hp: Math.min(t.max, t.hp + (has(B, t, 'prep') ? 1 : 0)) }; const q=next(bank,B,log,tick,u,skip);return q?open(B,log,{...u,q}):noRound(u); }
+  const opts=route(bank,B,t);return opts.length?{...t,phase:'route',opts}:noRound(t);
 }
 export const points = (log) => { const l = log.filter((v) => !v.x); return { got: l.reduce((a, v) => a + v.s, 0), all: l.length }; }; // x는 첨삭으로 평균에서 뺀 판이다. 판마다 100점 만점이고 파견 점수는 평균이다
 export const faceOf = (B, star, bond) => (star < 3 ? star + 1 : 4 + B.warm.filter((v) => bondLevel(B, bond) >= v).length); // 통과 창의 표정 1~6. 별 3개부터는 호감도를 본다
