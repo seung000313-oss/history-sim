@@ -120,5 +120,7 @@ housing-diorama.house-room{display:block;position:relative;aspect-ratio:850/570;
 /* 홈 화면 앱: 상태 표시줄 자리(env 값, 브라우저 탭에서는 0)를 흰 띠로 비워 두고 화면을 그 아래부터 그린다 */
 :root{--sa:env(safe-area-inset-top,0px)}
 body{padding:var(--sa) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-body::before{content:"";position:fixed;left:0;right:0;top:0;height:var(--sa);background:#fff;z-index:1000;pointer-events:none}
-.cover{top:calc(var(--top) + var(--sa))}#toast{top:calc(var(--top) + var(--sa) + 12px)}.cutin{top:calc(var(--top) + var(--sa))}
+@media (display-mode:standalone){:root{--sa:max(env(safe-area-inset-top,0px),12px)}}
+/* iOS 26 홈 화면 앱은 위쪽 가장자리에 고정된 불투명 띠(10px 넘게)가 있어야 흐림 대신 그 색을 칠한다 */
+#edge{position:fixed;left:0;right:0;top:0;height:var(--sa);background:#fff;z-index:1000}
+.cover{top:calc(var(--top) + var(--sa))}#toast{top:calc(var(--top) + var(--sa) + 12px)}.cutin{top:calc(var(--top) + var(--sa))}.tale{top:var(--sa)}
