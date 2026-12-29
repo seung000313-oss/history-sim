@@ -2,6 +2,8 @@
 import { $, $$, esc, icon, live, loop, toast, top as bar } from './ui.js';
 import * as X from '../core/past.js';
 import { sfx } from './audio.js';
+import * as PDF from './past-pdf.js';
+import { findSub } from '../core/stage.js';
 
 const NUM = '①②③④⑤', FIVE = [1, 2, 3, 4, 5], redo = new Set(); let C = null, list = null, year = '', sure = '';
 export const wire = (c) => { C = c; };
@@ -34,24 +36,43 @@ export function set(D, S, kind) {
   const name = X.SETS[kind] ?? D.B.stages[Number(kind?.[1]) - 1]?.name; if (!name) return past(D, S); const g = X.gather(D.B.past, S.past, kind), n = g.reduce((s, v) => s + v.n.length, 0);
   return `${top(`${name} ${n}문항`)}${n ? `<button class="btn pri wide" data-q="open:${kind}">${kind === 'wrong' ? '처음부터 다시 풀기' : '차례로 풀기'}</button>${g.map(({ r, n: l }) => `<section class="wr"><h2>${r.name}<small>${r.year}년</small></h2><div class="nos">${l.map((i) => { const v = X.lineOf(S.past, r.id)[i - 1], m = v === '0' ? null : X.mark(r.q.get(i), v); return `<button data-q="open:${kind}:${X.qid(r.id, i)}" class="${m ? 'ok' : m === false ? 'no' : ''}" aria-label="${r.name} ${i}번${m ? ' 정답' : m === false ? ' 오답' : ''}">${i}</button>`; }).join('')}</div></section>`).join('')}` : `<p class="empty">${{ wrong: '틀린 문항이 없습니다.', star: '문항 화면의 별표를 누르면 여기에 모입니다.', memo: '문항 화면에서 메모를 쓰면 여기에 모입니다.' }[kind]}</p>`}`;
 }
-const pic = (u, alt, x) => `<img class="pic" src="${esc(u)}" alt="${alt}" data-src="${esc(x.url ?? '')}" loading="eager" decoding="async" referrerpolicy="no-referrer">`;
-function paper(r, x, my, { graded }) { // 문항 하나. graded면 정답과 내 답을 표시한다
-  const who = `${r.name} ${x.n}번`, key = (k) => graded && (x.all || x.a?.includes(k)), face = (k) => `${x.c?.[k - 1]?.trim() ? `<span>${esc(x.c[k - 1])}</span>` : ''}${x.pics ? pic(x.pics[k - 1], `${k}번 선지 그림`, x) : ''}` || '<span class="sr">선지는 시험지에 있습니다</span>';
-  const body = x.t ? `<h2 class="q5">${x.n}. ${esc(x.t)}</h2>${x.img ? `<figure>${pic(x.img, `${who} 자료`, x)}</figure>` : ''}` : `<h2 class="q5">${x.n}번${x.p ? ` [${x.p}점]` : ''}</h2><p class="pdf6">이 문항의 글은 시험지 PDF에만 있습니다. ${x.page ? `${x.page}쪽` : '쪽 번호는 확인되지 않았으니 PDF'}에서 ${x.n}번을 찾아 읽고 아래에 답을 표시하십시오.</p>`;
-  const pdf = out(x.pdf, `시험지 PDF${x.page ? ` ${x.page}쪽` : ''}`); return `<article class="paper5 q6${graded ? ' done5' : ''}">${body}${x.pdf ? `<p class="links">${pdf}</p>` : ''}<ol class="opts5${!x.c ? ' bub6' : x.pics ? ' pics' : ''}"${graded ? '' : ` role="radiogroup" aria-label="${who} 선지"`}>${FIVE.map((k) => (graded ? `<li class="opt5${key(k) ? ' ok' : k === my ? ' no' : ''}"><b>${NUM[k - 1]}</b><div>${face(k)}</div>${key(k) ? icon('ok') : k === my ? icon('no') : ''}</li>` : `<li class="in6"><button class="opt5" role="radio" aria-checked="${k === my}" data-q="pick:${k}" aria-label="${k}번 ${esc(x.c?.[k - 1] ?? '')}"><b>${NUM[k - 1]}</b><div>${face(k)}</div></button></li>`)).join('')}</ol></article>`;
+
+const chapterSub = (D, zone) => /^\d-\d$/.test(String(zone??'')) ? findSub(D.B,zone) : null;
+const chapterGroup = (D,zone) => X.chapterGather(D.B.past,D.bank,chapterSub(D,zone)?.zones??[]);
+const chapterList = (D,zone) => chapterGroup(D,zone).flatMap(({r,n})=>n.map(i=>X.qid(r.id,i)));
+export function chapter(D,S,zone){
+  const u=chapterSub(D,zone); if(!u || u.foe)return past(D,S);
+  const g=chapterGroup(D,zone), all=g.reduce((v,x)=>v+x.n.length,0), p=S.past;
+  let done=0,correct=0;
+  for(const {r,n} of g)for(const i of n){const v=X.lineOf(p,r.id)[i-1];if(v!=='0'){done++;if(X.mark(r.q.get(i),v)===true)correct++;}}
+  return `${top('챕터 기출문제')}<section class="chapter6">
+    <p class="chapter-id6">${esc(zone)} · ${esc(D.B.stages[u.stage-1].name)}</p><h2>${esc(u.name)}</h2>
+    <p class="chapter-count6"><b>${all}문항</b><span>풀이 ${done} / ${all} · 정답 ${correct}</span></p>
+    <progress value="${done}" max="${Math.max(1,all)}" aria-label="챕터 풀이 진행률"></progress>
+    ${all?`<button class="btn pri wide" data-q="chapteropen:${zone}">${done&&done<all?'이어서 풀기':'차례로 풀기'}</button><button class="btn sm" data-q="chapterredo:${zone}">처음부터 다시 풀기</button>`:'<p class="tip2">이 챕터에 연결이 확인된 기출문제가 아직 없습니다.</p>'}
+  </section>
+  ${g.map(({r,n})=>`<section class="wr"><h2>${r.name}<small>${r.year}년 · ${n.length}문항</small></h2><div class="nos">${n.map(i=>{const v=X.lineOf(p,r.id)[i-1],m=v==='0'?null:X.mark(r.q.get(i),v);return `<button class="${m===true?'ok':m===false?'no':''}" data-q="chapteropen:${zone}:${X.qid(r.id,i)}" aria-label="${r.name} ${i}번">${i}</button>`}).join('')}</div></section>`).join('')}
+  <p class="src6">기존 학습 항목과 연결이 확인된 문항입니다. 시대만 확인된 문제는 별도로 볼 수 있습니다.</p><div class="two gap"><button class="btn" data-go="set:e${u.stage}">시대 전체</button><button class="btn" data-go="past">전체 기출</button></div>`;
 }
-const near = (D, k) => { // 앞뒤 문항. 모음에서 열었으면 모음 안에서 움직인다
-  const i = list?.indexOf(k) ?? -1; if (i >= 0) return [list[i - 1], list[i + 1], `${i + 1} / ${list.length}`]; const { r, x } = X.at(D.B.past, k), v = (n) => (r.q.has(n) ? X.qid(r.id, n) : undefined); return [v(x.n - 1), v(x.n + 1), `${x.n} / ${X.N}`];
+
+const pic = (u, alt, x) => `<img class="pic" src="${esc(u)}" alt="${alt}" data-src="${esc(x.url ?? '')}" loading="eager" decoding="async" referrerpolicy="no-referrer">`;
+function paper(r, x, my, { graded }) {
+  const who = `${r.name} ${x.n}번`, inline=PDF.spec(r,x), key = (k) => graded && (x.all || x.a?.includes(k)), face = (k) => inline ? '<span class="sr">원문 선지</span>' : (`${x.c?.[k - 1]?.trim() ? `<span>${esc(x.c[k - 1])}</span>` : ''}${x.pics ? pic(x.pics[k - 1], `${k}번 선지 그림`, x) : ''}` || '<span class="sr">선지는 시험지에 있습니다</span>');
+  const body = inline ? `<h2 class="q5">${x.n}번${x.p ? ` [${x.p}점]` : ''}</h2>${PDF.panel(inline)}` : x.t ? `<h2 class="q5">${x.n}. ${esc(x.t)}</h2>${x.img ? `<figure>${pic(x.img, `${who} 자료`, x)}</figure>` : ''}` : `<h2 class="q5">${x.n}번${x.p ? ` [${x.p}점]` : ''}</h2><p class="pdf6">원문 자료가 연결되어 있지 않습니다.</p>`;
+  return `<article class="paper5 q6${graded ? ' done5' : ''}">${body}<ol class="opts5${inline||!x.c ? ' bub6' : x.pics ? ' pics' : ''}"${graded ? '' : ` role="radiogroup" aria-label="${who} 선지"`}>${FIVE.map((k) => (graded ? `<li class="opt5${key(k) ? ' ok' : k === my ? ' no' : ''}"><b>${NUM[k - 1]}</b><div>${face(k)}</div>${key(k) ? icon('ok') : k === my ? icon('no') : ''}</li>` : `<li class="in6"><button class="opt5" role="radio" aria-checked="${k === my}" data-q="pick:${k}"${inline?' disabled':''} aria-label="${k}번 ${inline?'':esc(x.c?.[k - 1] ?? '')}"><b>${NUM[k - 1]}</b><div>${face(k)}</div></button></li>`)).join('')}</ol></article>`;
+}
+const near = (D, k, zone) => { // 앞뒤 문항. 모음에서 열었으면 모음 안에서 움직인다
+  const scope=zone?chapterList(D,zone):list, i = scope?.indexOf(k) ?? -1; if (i >= 0) return [scope[i - 1], scope[i + 1], `${i + 1} / ${scope.length}`]; const { r, x } = X.at(D.B.past, k), v = (n) => (r.q.has(n) ? X.qid(r.id, n) : undefined); return [v(x.n - 1), v(x.n + 1), `${x.n} / ${X.N}`];
 };
-export function gq(D, S, k) {
-  const f = X.at(D.B.past, k); if (!f) return past(D, S); const { r, x } = f, p = S.past, v = redo.has(k) ? '0' : X.lineOf(p, r.id)[x.n - 1], graded = v !== '0', m = graded ? X.mark(x, v) : null, [a, b, n] = near(D, k), star = p.star.includes(k), memo = p.memo[k] ?? '';
-  return `${top(`${r.name}<small>${n}</small>`)}${paper(r, x, pen(v), { graded })}${graded ? `<p class="say6 ${m ? 'ok' : 'no'}" role="status"><b>${m === null ? '정답 미확인' : m ? '정답' : '오답'}</b>${x.all ? '문항 오류로 응시자 모두 정답 처리되었습니다.' : x.a ? `정답은 ${x.a.map((i) => NUM[i - 1]).join(', ')}번입니다.` : '공개된 정답을 찾지 못했습니다.'}</p>` : ''}
+export function gq(D, S, k, zone) {
+  const f = X.at(D.B.past, k); if (!f) return past(D, S); const { r, x } = f, p = S.past, v = redo.has(k) ? '0' : X.lineOf(p, r.id)[x.n - 1], graded = v !== '0', m = graded ? X.mark(x, v) : null, [a, b, n] = near(D, k, zone), star = p.star.includes(k), memo = p.memo[k] ?? '';
+  return `${top(`${r.name}<small>${n}</small>`)}${zone?`<p class="chapter-stamp6">${esc(zone)} · ${esc(chapterSub(D,zone)?.name??'')}</p>`:''}${paper(r, x, pen(v), { graded })}${graded ? `<p class="say6 ${m ? 'ok' : 'no'}" role="status"><b>${m === null ? '정답 미확인' : m ? '정답' : '오답'}</b>${x.all ? '문항 오류로 응시자 모두 정답 처리되었습니다.' : x.a ? `정답은 ${x.a.map((i) => NUM[i - 1]).join(', ')}번입니다.` : '공개된 정답을 찾지 못했습니다.'}</p>` : ''}
   <div class="tools6"><button class="btn sm" data-q="star:${k}" aria-pressed="${star}">${icon('star')}${star ? '즐겨찾기 해제' : '즐겨찾기'}</button>${graded ? `<button class="btn sm" data-q="again:${k}">${icon('redo')}다시 풀기</button>` : ''}${out(x.url, '원문 보기')}</div><label class="memo6"><b>메모</b><textarea data-memo="${k}" rows="${memo ? 3 : 1}" maxlength="${X.MEMO}" placeholder="헷갈린 점을 적어 두십시오">${esc(memo)}</textarea></label>
-  <nav class="foot nav6" aria-label="문항 이동"><button class="btn" data-q="hop:${a ?? ''}"${a ? '' : ' disabled'}>이전</button><button class="btn" data-q="sheet:${r.id}">답안지</button><button class="btn${graded ? ' pri' : ''}" data-q="hop:${b ?? ''}"${b ? '' : ' disabled'}>다음</button></nav>`;
+  <nav class="foot nav6" aria-label="문항 이동"><button class="btn" data-q="hop:${a ?? ''}"${a ? '' : ' disabled'}>이전</button><button class="btn" data-q="${zone?`chapterlist:${zone}`:`sheet:${r.id}`}">${zone?'챕터 목록':'답안지'}</button><button class="btn${graded ? ' pri' : ''}" data-q="hop:${b ?? ''}"${b ? '' : ' disabled'}>다음</button></nav>`;
 }
 export function ready(D, S, id) {
   const r = D.B.past.byId.get(id); if (!r) return past(D, S); const cur = S.past.cur && D.B.past.byId.get(S.past.cur.id), pdf = [...r.q.values()].filter((x) => !x.t).length;
-  return `${top(`${r.name} 실전`)}<ul class="rule6"><li>50문항을 80분 안에 풉니다. 정답과 점수는 제출한 뒤에 나옵니다.</li><li>앱을 닫아도 시간은 흐르고, 80분이 지나면 저절로 제출됩니다.</li><li>${r.level === '고급' ? '이 회차는 옛 고급 시험입니다. 70점부터 1급, 60점부터 2급입니다.' : '80점부터 1급, 70점부터 2급, 60점부터 3급입니다.'}</li>${pdf > 9 ? '<li>이 회차는 문제 글이 시험지 PDF에만 있습니다. PDF를 열어 놓고 답만 여기에 표시하십시오.</li>' : ''}${cur ? `<li class="warn">풀던 ${cur.name} 실전은 지워집니다.</li>` : ''}</ul><div class="foot"><button class="btn pri" data-q="begin:${id}">시험 시작</button></div>`;
+  return `${top(`${r.name} 실전`)}<ul class="rule6"><li>50문항을 80분 안에 풉니다. 정답과 점수는 제출한 뒤에 나옵니다.</li><li>앱을 닫아도 시간은 흐르고, 80분이 지나면 저절로 제출됩니다.</li><li>${r.level === '고급' ? '이 회차는 옛 고급 시험입니다. 70점부터 1급, 60점부터 2급입니다.' : '80점부터 1급, 70점부터 2급, 60점부터 3급입니다.'}</li>${pdf > 9 ? '<li>이 회차의 시험지는 게임 화면에서 읽습니다. 원문 자동 로딩이 막히면 시험지 파일을 한 번 가져오십시오.</li>' : ''}${cur ? `<li class="warn">풀던 ${cur.name} 실전은 지워집니다.</li>` : ''}</ul><div class="foot"><button class="btn pri" data-q="begin:${id}">시험 시작</button></div>`;
 }
 const timer = () => (C.S.past.cur ? X.left(C.S.past.cur, Date.now()) : 0);
 export function real(D, S, v) { // 실전. v가 card면 답안지를 본다
@@ -63,7 +84,7 @@ export function res(D, S, id, i = 0) {
   const r = D.B.past.byId.get(id), h = S.past.hist[id]?.[Number(i) || 0]; if (!h) return past(D, S); const s = X.score(r, h[2]), g = X.gradeOf(r, s), line = h[2].replaceAll('0', '6');
   return `${top(`${r.name} 결과`)}<dl class="nums"><div><dt>점수</dt><dd>${s.got}<small> / ${s.max}</small></dd></div><div><dt>급수</dt><dd>${g ?? '미확인'}</dd></div><div><dt>맞힘</dt><dd>${s.ok}<small> / ${X.N}</small></dd></div><div><dt>걸린 시간</dt><dd>${clock(h[1])}</dd></div></dl>${s.unknown ? `<p class="tip2">정답이나 배점을 확인하지 못한 ${s.unknown}문항은 점수에서 뺐습니다.</p>` : ''}${omr(r, line, { graded: true, to: `at:${id}` })}<div class="foot two"><button class="btn" data-go="card:${id}">회차로 돌아가기</button><button class="btn pri" data-q="review:${id}:${Number(i) || 0}">틀린 문항 보기</button></div>`;
 }
-export function mount(k) { // 화면을 그린 뒤 붙이는 것. 실전 시계는 화면을 떠나면 스스로 멈춘다
+export function mount(k) { PDF.mount(); // 화면을 그린 뒤 붙이는 것. 실전 시계는 화면을 떠나면 스스로 멈춘다
   if (k !== 'submit' && !['card', 'real'].includes(k)) sure = ''; if (k !== 'real' || !C.S.past.cur) return; if (!timer()) return finish();
   let was = -1; const off = loop(() => { const e = $('.time6'); if (document.body.dataset.phase !== 'real' || !e) return off(); const t = timer(); if (t === was) return; was = t; e.textContent = clock(t); e.classList.toggle('late', t < 600); if (t === 600) live('10분 남았습니다'); if (!t) { off(); finish(); } });
 }
@@ -72,7 +93,9 @@ export function act(cmd, taps = 0) { // 이 화면들의 단추. 두 번 누른 
   if (taps > 1 && cmd.startsWith('pick')) return;
   const [c, a, b] = cmd.split(':'), p = C.S.past, here = C.at.split(':')[1], sh = C.D.B.past; if (!['submit', 'blank'].includes(c)) sure = '';
   const show = (k) => { const f = X.at(sh, k); C.set({ ...C.S.past, at: [f.r.id, f.x.n] }); }, enter = (k) => { show(k); C.go(`gq:${k}`); };
-  if (c === 'hop' && a) { show(a); C.hop(`gq:${a}`); } else if (c === 'at') { list = null; enter(X.qid(a, b)); }
+  if (c === 'chapteropen' || c === 'chapterredo') { const keys=chapterList(C.D,a); if(!keys.length)return; if(c==='chapterredo')keys.forEach(k=>redo.add(k)); const todo=keys.find(k=>{const f=X.at(sh,k);return X.lineOf(p,f.r.id)[f.x.n-1]==='0';}), key=b&&keys.includes(b)?b:c==='chapterredo'?keys[0]:todo??keys[0]; show(key); C.go(`gq:${key}:${a}`); }
+  else if(c==='chapterlist') C.back();
+  else if (c === 'hop' && a) { show(a); const z=C.at.split(':')[2]; C.hop(`gq:${a}${z?':'+z:''}`); } else if (c === 'at') { list = null; enter(X.qid(a, b)); }
   else if (c === 'study') { list = null; const n = [...X.lineOf(p, a)].findIndex((v) => v === '0'); enter(X.qid(a, n < 0 ? 1 : n + 1)); }
   else if (c === 'open') { list = X.gather(sh, p, a).flatMap(({ r, n }) => n.map((i) => X.qid(r.id, i))); if (a === 'wrong') list.forEach((k) => redo.add(k)); const todo = list.find((k) => { const f = X.at(sh, k); return X.lineOf(p, f.r.id)[f.x.n - 1] === '0'; }); if (list.length) enter(b ?? (a === 'wrong' ? list[0] : todo ?? list[0])); }
   else if (c === 'review') { const r = sh.byId.get(a), h = p.hist[a][Number(b)][2]; list = [...r.q.values()].filter((x) => X.mark(x, h[x.n - 1]) === false).map((x) => X.qid(a, x.n)); if (!list.length) return toast('틀린 문항이 없습니다.'); list.forEach((k) => redo.delete(k)); enter(list[0]); }

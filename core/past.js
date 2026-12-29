@@ -66,3 +66,17 @@ export function gather(sh, p, kind) { // 모음 하나에 든 문항을 회차 �
   const e = /^e([1-6])$/.exec(kind)?.[1], ok = { wrong: (r) => wrongs(p, r), star: (r) => [...r.q.keys()].filter((n) => p.star.includes(qid(r.id, n))), memo: (r) => [...r.q.keys()].filter((n) => p.memo[qid(r.id, n)]) }[kind] ?? (e ? (r) => [...r.q.values()].filter((x) => x.era === Number(e)).map((x) => x.n) : () => []);
   return sh.list.map((r) => ({ r, n: ok(r) })).filter((v) => v.n.length);
 }
+
+// A chapter is an explicit list of zones. Existing concept-to-exam links are
+// the verified association; era-only questions are not silently assigned.
+export function chapterGather(sh, bank, zones) {
+  const wanted = new Set();
+  for (const z of zones ?? []) for (const item of bank.byZone.get(z) ?? []) {
+    for (const { r, n } of bank.past.get(item.id) ?? []) {
+      if (sh.byId.get(r.id)?.q.has(n)) wanted.add(qid(r.id, n));
+    }
+  }
+  return sh.list.map(r => ({ r, n: [...r.q.keys()].filter(n => wanted.has(qid(r.id,n))) }))
+    .filter(v=>v.n.length);
+}
+export const chapterKeys = (sh,bank,zones) => chapterGather(sh,bank,zones).flatMap(({r,n})=>n.map(i=>qid(r.id,i)));

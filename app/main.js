@@ -31,7 +31,7 @@ const keep = () => { DB.keep(S); }, seed = () => SEED ?? crypto.getRandomValues(
 const LEGAL = ['개인 학습용으로 만든 비공식 창작물입니다. 국사편찬위원회, 한국사능력검정시험, HoYoverse(COGNOSPHERE)와 「원신」과 제휴하거나 승인을 받지 않았습니다. 언급한 명칭과 상표는 각 권리자의 것입니다.', '등장인물의 이름과 이야기는 새로 지었고 그림은 이미지 생성 도구로 만들었습니다. 실존 인물이나 다른 작품의 인물이 아닙니다. 시대마다 나오는 그림자는 기록 속 인물의 이름을 빌린 허구이며 그림자의 말도 지어냈습니다. 지도의 건물과 유물은 특징만 살려 새로 그렸으며 실제 모습과 다릅니다.', '기출문제 아카이브의 발문, 선지, 정답은 한국사능력검정시험 기출이며 저작권은 국사편찬위원회에 있습니다(공공누리 제4유형). 놀이에 나오는 설명은 새로 썼습니다.', '사실과 다른 내용이 있을 수 있습니다. 시험 준비에는 교과서와 우리역사넷 같은 공식 자료를 함께 확인하십시오. 급수는 이 게임 안의 점수이며 실제 시험 결과를 보장하지 않습니다.', '학습 기록은 이 기기의 브라우저에만 저장되고 외부로 보내지 않습니다. 기출문제 아카이브의 자료 그림은 CBT문제은행(cbtbank.kr)에서 불러옵니다. 이어하기 링크에는 학습 기록이 들어 있습니다. 글꼴: Pretendard, Galmuri (SIL OFL 1.1).'];
 
 // 화면 이동. at은 지금 화면, trail은 지나온 화면이다
-const FIND = { housing, menu: K.menu, rules: U.rules, train: U.train, dex: K.dex, wrong: K.wrong, people: K.people, closet: K.closet, guide: K.guide, gd: K.chapter, stat: K.stat, load: K.load, sets: K.settings, con: K.concept, who: K.person, install: () => K.install(!!prompt), past: G.past, card: G.card, tales: T.tales, set: G.set, gq: G.gq, ready: G.ready, real: G.real, res: G.res };
+const FIND = { housing, menu: K.menu, rules: U.rules, train: U.train, dex: K.dex, wrong: K.wrong, people: K.people, closet: K.closet, guide: K.guide, gd: K.chapter, stat: K.stat, load: K.load, sets: K.settings, con: K.concept, who: K.person, install: () => K.install(!!prompt), past: G.past, chapterpast: G.chapter, card: G.card, tales: T.tales, set: G.set, gq: G.gq, ready: G.ready, real: G.real, res: G.res };
 function render() {
   P.stop(); setEra(0); const [k, v, w] = at.split(':'); try { sessionStorage.setItem('history-sim:at', at); } catch { /* 없어도 된다 */ }
   if (k === 'run') return S.run ? draw() : home(); if (k === 'practice') return practice(v); if (k === 'home') return home();
@@ -41,7 +41,7 @@ function render() {
 function go(to) { if (to === at) return render(); const was = at; if (to === 'home') trail = []; else if (at !== 'end') trail.push(at); at = to; if (to.startsWith('sub:') && !was.startsWith('sub:')) pick = to[4] !== 'b' ? S.team : S.party.length ? suggest(D.B, S.star, S.party) : suggest(D.B, S.star); render(); if (was === 'home' && at !== 'home') history.pushState({ in: 1 }, ''); }
 function back() { const t = $('.tale [data-k=skip]', app); if (t) return t.click(); const c = $('.cover [data-act=stay]', app); if (c) return c.click(); at = trail.pop() ?? 'home'; if (at === 'run' && !S.run) at = 'home'; render(); }
 const hop = (to) => { at = to; render(); }, redraw = (sel) => { const y = app.scrollTop; render(); app.scrollTop = y; if (sel) $(sel, app)?.focus({ preventScroll: true }); }; // hop은 지나온 화면에 남기지 않고 옮긴다
-G.wire({ D, get S() { return S; }, get at() { return at; }, set(p) { S = { ...S, past: p }; keep(); }, go, hop, redraw });
+G.wire({ D, get S() { return S; }, get at() { return at; }, set(p) { S = { ...S, past: p }; keep(); }, go, hop, back, redraw });
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; if (['menu', 'install'].includes(at)) render(); }); addEventListener('appinstalled', () => { prompt = null; toast('홈 화면에 설치했습니다.'); });
 addEventListener('popstate', () => { if (at === 'home') return; back(); if (at !== 'home') history.pushState({ in: 1 }, ''); });
 
