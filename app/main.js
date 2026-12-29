@@ -170,8 +170,7 @@ document.addEventListener('click', (e) => {
 });
 app.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.plot')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 app.addEventListener('input', (e) => { G.typed(e.target); if (e.target.id === 'find') { const h = K.find(D, S, e.target.value); $('#found').innerHTML = h; $('#shelf').hidden = !!h; } });
-app.addEventListener('change', (e) => { if (e.target.matches?.('[data-gap]')) { const on = e.target.checked; document.documentElement.classList.toggle('gap', on); try { localStorage.setItem('history-sim:gap', on ? '1' : '0'); } catch {} return; } // 상단 여백 시험: 저장 기록과 따로 둔다
-  G.chosen(e.target); const k = e.target.dataset?.set; if (e.target.matches?.('[data-open]')) { S.star = { ...S.star }; if (e.target.checked) S.star.open = true; else delete S.star.open; keep(); toast(e.target.checked ? '모든 시대를 열었습니다.' : '별로 여는 방식으로 돌아왔습니다.'); } if (k) { S.set = { ...S.set, [k]: e.target.checked }; setSound(S.set.sound); setMusic(S.set.music); unlock(); keep(); } });
+app.addEventListener('change', (e) => { G.chosen(e.target); const k = e.target.dataset?.set; if (e.target.matches?.('[data-open]')) { S.star = { ...S.star }; if (e.target.checked) S.star.open = true; else delete S.star.open; keep(); toast(e.target.checked ? '모든 시대를 열었습니다.' : '별로 여는 방식으로 돌아왔습니다.'); } if (k) { S.set = { ...S.set, [k]: e.target.checked }; setSound(S.set.sound); setMusic(S.set.music); unlock(); keep(); } });
 addEventListener('pointerdown', unlock, { passive: true });
 addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') ?? ''; if (/#s=[zj]/.test(t) && S) { e.preventDefault(); restore(t); } }); // 어느 화면에서든 링크를 붙여 넣으면 복구한다
 const fromLink = async () => { const h = location.hash; if (!h.startsWith('#s=')) return false; history.replaceState(history.state, '', location.pathname + location.search); return restore(h); };

@@ -121,8 +121,7 @@ housing-diorama.house-room{display:block;position:relative;aspect-ratio:850/570;
 #top .vil{flex:none;min-width:52px;height:48px;padding:0 4px;display:grid;place-items:center;align-content:center;gap:1px;font-size:.75rem;line-height:1.2;font-weight:600;color:inherit;text-decoration:none}#top .vil .ic{width:1.375rem;height:1.375rem}#top .vil:active{background:#d5dae4}
 /* 홈 화면 앱: 상태 표시줄 자리(env 값, 브라우저 탭에서는 0)를 흰 띠로 비워 두고 화면을 그 아래부터 그린다 */
 :root{--sa:env(safe-area-inset-top,0px)}
-/* 홈 화면 앱의 상단: 틀 맨 위에 --sa만큼 흰 여백(이 기기는 env 값이 0). 설정의 '상단 여백 넓게'를 켜면 36px로 넓힌다(임시 시험) */
-html.gap{--sa:max(env(safe-area-inset-top,0px),36px)}
+/* 홈 화면 앱의 상단: 틀 맨 위에 --sa(env 값, 0일 수 있다)만큼 흰 여백 */
 #frame{padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 #frame::before{content:"";flex:none;height:var(--sa);margin:0 calc(env(safe-area-inset-right,0px)*-1) 0 calc(env(safe-area-inset-left,0px)*-1);background:#fff}
 .cover{top:calc(var(--top) + var(--sa))}#toast{top:calc(var(--top) + var(--sa) + 12px)}.cutin{top:calc(var(--top) + var(--sa))}.tale{top:var(--sa)}
