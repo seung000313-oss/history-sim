@@ -34,6 +34,6 @@ export function anim(node, frames, ms, opt = {}) { // 움직임. 끝나면 이�
   return node.animate(frames, { duration: Math.max(1, (still() ? 1 : ms) / PACE), easing: 'ease-out', fill: 'forwards', ...opt }).finished.catch(() => {});
 }
 // 상단 막대. 어느 화면에서나 같은 자리에 있다
-export function top(html, first = false) { const t = $('#top'); if (t.hidden) { t.hidden = false; [['home', '홈'], ['back', '뒤로'], ['save', '저장'], ['menu', '메뉴']].forEach(([i, n], k) => { $$('button', t)[k].innerHTML = `${icon(i)}<span>${n}</span>`; }); } $('.tl', t).hidden = first; $('#ttl').innerHTML = html; }
+export function top(html, first = false) { const t = $('#top'); if (t.hidden) { t.hidden = false; [['home', '홈'], ['back', '뒤로'], ['save', '저장'], ['menu', '메뉴']].forEach(([i, n], k) => { $$('button', t)[k].innerHTML = `${icon(i)}<span>${n}</span>`; }); } $('.tl', t).hidden = first; const vl = $('.vil', t); if (vl) { if (!vl.innerHTML) vl.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20V11l5-4 5 4v9M12 20v-6l5-4 5 4v6M2 20h20M5.5 20v-4h3v4M15.5 20v-3h3v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>마을로</span>'; vl.setAttribute('aria-label', '학습 게임 마을로'); vl.hidden = !first; } $('#ttl').innerHTML = html; }
 let clock = 0;
 export function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(clock); clock = setTimeout(() => { e.hidden = true; }, 3200); }
