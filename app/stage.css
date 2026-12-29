@@ -1,6 +1,8 @@
 /* 상단 막대: 문서와 따로 두어 어느 화면에서나 같은 자리에 있다 */
 :root{--top:56px}
-body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+/* 화면 틀: 상단 막대와 본문을 담은 고정 틀 하나(시그니처 스포츠와 같은 구조). 문서 자체는 스크롤하지 않는다 */
+#frame{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden auto;overscroll-behavior:none;background:var(--bg)}
 #top{flex:none;height:var(--top);display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--bg);border-bottom:3px solid var(--ink);z-index:40;position:relative}
 #top nav{display:flex;flex:none}#top button{width:44px;height:48px;display:grid;place-items:center;align-content:center;gap:1px;font-size:.75rem;line-height:1.2;font-weight:600}#top button .ic{width:1.375rem;height:1.375rem}#top button:active{background:#d5dae4}
 #ttl{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center}#ttl h1{font:700 1.0625rem/1.25 var(--head);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#ttl .hp .ic{width:1.125rem;height:1.125rem}
@@ -119,8 +121,8 @@ housing-diorama.house-room{display:block;position:relative;aspect-ratio:850/570;
 #top .vil{flex:none;min-width:52px;height:48px;padding:0 4px;display:grid;place-items:center;align-content:center;gap:1px;font-size:.75rem;line-height:1.2;font-weight:600;color:inherit;text-decoration:none}#top .vil .ic{width:1.375rem;height:1.375rem}#top .vil:active{background:#d5dae4}
 /* 홈 화면 앱: 상태 표시줄 자리(env 값, 브라우저 탭에서는 0)를 흰 띠로 비워 두고 화면을 그 아래부터 그린다 */
 :root{--sa:env(safe-area-inset-top,0px)}
-body{padding:var(--sa) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-@media (display-mode:standalone){:root{--sa:max(env(safe-area-inset-top,0px),12px)}}
-/* iOS 26 홈 화면 앱은 위쪽 가장자리에 고정된 불투명 띠(10px 넘게)가 있어야 흐림 대신 그 색을 칠한다 */
-#edge{position:fixed;left:0;right:0;top:0;height:var(--sa);background:#fff;z-index:1000}
+/* 홈 화면 앱의 상단: 틀 맨 위에 --sa만큼 흰 여백(이 기기는 env 값이 0). 설정의 '상단 여백 넓게'를 켜면 36px로 넓힌다(임시 시험) */
+html.gap{--sa:max(env(safe-area-inset-top,0px),36px)}
+#frame{padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#frame::before{content:"";flex:none;height:var(--sa);margin:0 calc(env(safe-area-inset-right,0px)*-1) 0 calc(env(safe-area-inset-left,0px)*-1);background:#fff}
 .cover{top:calc(var(--top) + var(--sa))}#toast{top:calc(var(--top) + var(--sa) + 12px)}.cutin{top:calc(var(--top) + var(--sa))}.tale{top:var(--sa)}
