@@ -25,12 +25,12 @@ test('PDF-only index covers all 271 known original question references, no sourc
   for(const [n,v] of Object.entries(e.questions)){
    assert.ok(+n>=1&&+n<=50);assert.equal(v.length,5);
    assert.ok(v[0]>=0&&v[0]<=40);assert.ok(v.slice(1).every(x=>x===null||Number.isFinite(x)));
-   if(+round>=77)assert.ok(v[0]>0&&v[1]>0&&v[2]>0&&v[3]>0&&v[4]>0);
+   assert.ok(v[0]>0&&v[1]>0&&v[2]>0&&v[3]>0&&v[4]>0);
   }
  }
 });
 test('verified old shared-stem references include explicit original source column',()=>{
- for(const round of [57,61,62,63,66,67,69,72]){
+ for(const round of [47,50,57,61,62,63,66,67,69,72]){
   const e=PDF_INDEX[round];assert.equal(Object.keys(e.shared).length,2);
   for(const [n,p] of Object.entries(e.shared))assert.equal(e.questions[n][0],p[0]);
  }
