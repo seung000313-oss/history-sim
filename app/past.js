@@ -40,9 +40,13 @@ export function set(D, S, kind) {
 const chapterSub = (D, zone) => /^\d-\d$/.test(String(zone??'')) ? findSub(D.B,zone) : null;
 const chapterGroup = (D,zone) => X.chapterGather(D.B.past,D.bank,chapterSub(D,zone)?.zones??[]);
 const chapterList = (D,zone) => chapterGroup(D,zone).flatMap(({r,n})=>n.map(i=>X.qid(r.id,i)));
+const scopeKey=(zone,k)=>zone?zone+':'+k:k;
+const currentZone=()=>C.at.startsWith('gq:')?C.at.split(':')[2]:undefined;
+const progress=(p,zone)=>zone?X.chapterProgress(p,zone):p;
+const saveProgress=(p,zone)=>C.set(zone?X.setChapterProgress(C.S.past,zone,p):p);
 export function chapter(D,S,zone){
   const u=chapterSub(D,zone); if(!u || u.foe)return past(D,S);
-  const g=chapterGroup(D,zone), all=g.reduce((v,x)=>v+x.n.length,0), p=S.past;
+  const g=chapterGroup(D,zone), all=g.reduce((v,x)=>v+x.n.length,0), p=X.chapterProgress(S.past,zone);
   let done=0,correct=0;
   for(const {r,n} of g)for(const i of n){const v=X.lineOf(p,r.id)[i-1];if(v!=='0'){done++;if(X.mark(r.q.get(i),v)===true)correct++;}}
   return `${top('챕터 기출문제')}<section class="chapter6">
@@ -65,7 +69,7 @@ const near = (D, k, zone) => { // 앞뒤 문항. 모음에서 열었으면 모�
   const scope=zone?chapterList(D,zone):list, i = scope?.indexOf(k) ?? -1; if (i >= 0) return [scope[i - 1], scope[i + 1], `${i + 1} / ${scope.length}`]; const { r, x } = X.at(D.B.past, k), v = (n) => (r.q.has(n) ? X.qid(r.id, n) : undefined); return [v(x.n - 1), v(x.n + 1), `${x.n} / ${X.N}`];
 };
 export function gq(D, S, k, zone) {
-  const f = X.at(D.B.past, k); if (!f) return past(D, S); const { r, x } = f, p = S.past, v = redo.has(k) ? '0' : X.lineOf(p, r.id)[x.n - 1], graded = v !== '0', m = graded ? X.mark(x, v) : null, [a, b, n] = near(D, k, zone), star = p.star.includes(k), memo = p.memo[k] ?? '';
+  const f = X.at(D.B.past, k); if (!f) return past(D, S); const { r, x } = f, p = progress(S.past,zone), v = redo.has(scopeKey(zone,k)) ? '0' : X.lineOf(p, r.id)[x.n - 1], graded = v !== '0', m = graded ? X.mark(x, v) : null, [a, b, n] = near(D, k, zone), star = p.star.includes(k), memo = p.memo[k] ?? '';
   return `${top(`${r.name}<small>${n}</small>`)}${zone?`<p class="chapter-stamp6">${esc(zone)} · ${esc(chapterSub(D,zone)?.name??'')}</p>`:''}${paper(r, x, pen(v), { graded })}${graded ? `<p class="say6 ${m ? 'ok' : 'no'}" role="status"><b>${m === null ? '정답 미확인' : m ? '정답' : '오답'}</b>${x.all ? '문항 오류로 응시자 모두 정답 처리되었습니다.' : x.a ? `정답은 ${x.a.map((i) => NUM[i - 1]).join(', ')}번입니다.` : '공개된 정답을 찾지 못했습니다.'}</p>` : ''}
   <div class="tools6"><button class="btn sm" data-q="star:${k}" aria-pressed="${star}">${icon('star')}${star ? '즐겨찾기 해제' : '즐겨찾기'}</button>${graded ? `<button class="btn sm" data-q="again:${k}">${icon('redo')}다시 풀기</button>` : ''}${out(x.url, '원문 보기')}</div><label class="memo6"><b>메모</b><textarea data-memo="${k}" rows="${memo ? 3 : 1}" maxlength="${X.MEMO}" placeholder="헷갈린 점을 적어 두십시오">${esc(memo)}</textarea></label>
   <nav class="foot nav6" aria-label="문항 이동"><button class="btn" data-q="hop:${a ?? ''}"${a ? '' : ' disabled'}>이전</button><button class="btn" data-q="${zone?`chapterlist:${zone}`:`sheet:${r.id}`}">${zone?'챕터 목록':'답안지'}</button><button class="btn${graded ? ' pri' : ''}" data-q="hop:${b ?? ''}"${b ? '' : ' disabled'}>다음</button></nav>`;
@@ -91,21 +95,21 @@ export function mount(k) { PDF.mount(); // 화면을 그린 뒤 붙이는 것. �
 function finish() { const id = C.S.past.cur.id, late = !timer(); C.set(X.submit(C.S.past, Date.now())); sure = ''; sfx('win'); C.hop(`res:${id}:0`); if (late) toast('80분이 지나 제출했습니다.'); }
 export function act(cmd, taps = 0) { // 이 화면들의 단추. 두 번 누른 것의 두 번째가 새 화면의 선지에 닿으면 무시한다
   if (taps > 1 && cmd.startsWith('pick')) return;
-  const [c, a, b] = cmd.split(':'), p = C.S.past, here = C.at.split(':')[1], sh = C.D.B.past; if (!['submit', 'blank'].includes(c)) sure = '';
-  const show = (k) => { const f = X.at(sh, k); C.set({ ...C.S.past, at: [f.r.id, f.x.n] }); }, enter = (k) => { show(k); C.go(`gq:${k}`); };
-  if (c === 'chapteropen' || c === 'chapterredo') { const keys=chapterList(C.D,a); if(!keys.length)return; if(c==='chapterredo')keys.forEach(k=>redo.add(k)); const todo=keys.find(k=>{const f=X.at(sh,k);return X.lineOf(p,f.r.id)[f.x.n-1]==='0';}), key=b&&keys.includes(b)?b:c==='chapterredo'?keys[0]:todo??keys[0]; show(key); C.go(`gq:${key}:${a}`); }
+  const [c, a, b] = cmd.split(':'), zone=currentZone(), p=progress(C.S.past,zone), here = C.at.split(':')[1], sh = C.D.B.past; if (!['submit', 'blank'].includes(c)) sure = '';
+  const show = (k,z) => { const f = X.at(sh, k); saveProgress({ ...progress(C.S.past,z), at: [f.r.id, f.x.n] },z); }, enter = (k) => { show(k); C.go(`gq:${k}`); };
+  if (c === 'chapteropen' || c === 'chapterredo') { const keys=chapterList(C.D,a); if(!keys.length)return; const cp=X.chapterProgress(C.S.past,a); if(c==='chapterredo')keys.forEach(k=>redo.add(scopeKey(a,k))); const todo=keys.find(k=>{const f=X.at(sh,k);return X.lineOf(cp,f.r.id)[f.x.n-1]==='0'||redo.has(scopeKey(a,k));}), key=b&&keys.includes(b)?b:c==='chapterredo'?keys[0]:todo??keys[0]; show(key,a); C.go(`gq:${key}:${a}`); }
   else if(c==='chapterlist') C.back();
-  else if (c === 'hop' && a) { show(a); const z=C.at.split(':')[2]; C.hop(`gq:${a}${z?':'+z:''}`); } else if (c === 'at') { list = null; enter(X.qid(a, b)); }
+  else if (c === 'hop' && a) { const z=currentZone(); show(a,z); C.hop(`gq:${a}${z?':'+z:''}`); } else if (c === 'at') { list = null; enter(X.qid(a, b)); }
   else if (c === 'study') { list = null; const n = [...X.lineOf(p, a)].findIndex((v) => v === '0'); enter(X.qid(a, n < 0 ? 1 : n + 1)); }
   else if (c === 'open') { list = X.gather(sh, p, a).flatMap(({ r, n }) => n.map((i) => X.qid(r.id, i))); if (a === 'wrong') list.forEach((k) => redo.add(k)); const todo = list.find((k) => { const f = X.at(sh, k); return X.lineOf(p, f.r.id)[f.x.n - 1] === '0'; }); if (list.length) enter(b ?? (a === 'wrong' ? list[0] : todo ?? list[0])); }
   else if (c === 'review') { const r = sh.byId.get(a), h = p.hist[a][Number(b)][2]; list = [...r.q.values()].filter((x) => X.mark(x, h[x.n - 1]) === false).map((x) => X.qid(a, x.n)); if (!list.length) return toast('틀린 문항이 없습니다.'); list.forEach((k) => redo.delete(k)); enter(list[0]); }
-  else if (c === 'pick') { const n = Number(a); if (C.at.startsWith('real')) { sfx('tick'); C.set(X.pen(p, p.cur.n, n)); return C.redraw(`[data-q="pick:${n}"]`); } const f = X.at(sh, here); redo.delete(here); C.set(X.solve({ ...p, at: [f.r.id, f.x.n] }, f.r.id, f.x.n, n)); sfx(X.mark(f.x, n) === false ? 'bad' : 'good'); C.redraw('.nav6 .btn:last-child'); $('.say6')?.scrollIntoView({ block: 'nearest' }); }
-  else if (c === 'again') { redo.add(a); C.redraw('[data-q="pick:1"]'); } else if (c === 'star') { C.set(X.flip(p, a)); C.redraw(`[data-q="star:${a}"]`); }
+  else if (c === 'pick') { const n = Number(a); if (C.at.startsWith('real')) { sfx('tick'); C.set(X.pen(p, p.cur.n, n)); return C.redraw(`[data-q="pick:${n}"]`); } const f = X.at(sh, here); redo.delete(scopeKey(zone,here)); saveProgress(X.solve({ ...p, at: [f.r.id, f.x.n] }, f.r.id, f.x.n, n),zone); sfx(X.mark(f.x, n) === false ? 'bad' : 'good'); C.redraw('.nav6 .btn:last-child'); $('.say6')?.scrollIntoView({ block: 'nearest' }); }
+  else if (c === 'again') { redo.add(scopeKey(zone,a)); C.redraw('[data-q="pick:1"]'); } else if (c === 'star') { saveProgress(X.flip(p, a),zone); C.redraw(`[data-q="star:${a}"]`); }
   else if (c === 'sheet') C.go(`card:${a}`); else if (c === 'ready') C.go(`ready:${a}`); else if (c === 'real') C.go('real');
   else if (c === 'blank') { if (sure !== a) { sure = a; return C.redraw(`[data-q="blank:${a}"]`); } sure = ''; const last = { ...p.last }; delete last[a]; C.set({ ...p, last }); C.redraw(); }
   else if (c === 'begin') { C.set(X.begin(p, a, Date.now())); C.hop('real'); } else if (c === 'turn') { C.set({ ...p, cur: { ...p.cur, n: Math.max(1, Math.min(X.N, Number(a))) } }); C.hop('real'); } else if (c === 'realcard') C.hop('real:card');
   else if (c === 'submit') { if (p.cur.a.includes('0') && sure !== 'submit') { sure = 'submit'; return C.redraw('[data-q="submit"]'); } finish(); }
 }
-export const typed = (e) => { if (e.dataset.memo) C.set(X.note(C.S.past, e.dataset.memo, e.value)); }, chosen = (e) => { if (e.matches('[data-year]')) { year = e.value; C.redraw('[data-year]'); } };
+export const typed = (e) => { if (e.dataset.memo) { const zone=currentZone();saveProgress(X.note(progress(C.S.past,zone),e.dataset.memo,e.value),zone); } }, chosen = (e) => { if (e.matches('[data-year]')) { year = e.value; C.redraw('[data-year]'); } };
 addEventListener('error', (e) => { const i = e.target; if (!i.matches?.('img.pic')) return; const p = document.createElement('p'); p.className = 'lost6'; p.innerHTML = `그림을 불러오지 못했습니다. ${out(i.dataset.src, '원문에서 보기')}`; if (i.closest('button')) p.textContent = `${i.alt}을 불러오지 못했습니다`; i.replaceWith(p); }, true);
 addEventListener('keydown', (e) => { if (!/^[1-5]$/.test(e.key) || e.ctrlKey || e.metaKey || e.target.matches?.('input,textarea,select')) return; const b = $$('.q6 [data-q^="pick:"]')[Number(e.key) - 1]; if (b) { e.preventDefault(); b.click(); } });

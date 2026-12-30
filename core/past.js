@@ -46,8 +46,12 @@ export function submit(p, now) { // 채점 이력에 [시작 시각, 걸린 초,
 export const wrongs = (p, r) => [...r.q.values()].filter((x) => { const v = lineOf(p, r.id)[x.n - 1]; return v !== '0' && mark(x, v) === false; }).map((x) => x.n);
 export const best = (p, r) => Math.max(-1, ...(p.hist[r.id] ?? []).map((h) => score(r, h[2]).got));
 export const count = (p) => Object.values(p.last).reduce((s, l) => s + l.replaceAll('0', '').length, 0);
-export const worth = (p) => count(p) + p.star.length + Object.keys(p.memo).length + Object.keys(p.hist).length + (p.cur ? 1 : 0);
-export function clean(sh, raw) { // 아는 회차와 문항만 살린다
+const ownWorth = (p) => count(p) + p.star.length + Object.keys(p.memo).length + Object.keys(p.hist).length + (p.cur ? 1 : 0);
+export const worth = (p) => ownWorth(p) + Object.values(p.chapters ?? {}).reduce((s,c)=>s+ownWorth(c),0);
+// Each chapter has a separate answer sheet, bookmarks and notes; never write to archive.
+export const chapterProgress = (p, zone) => p.chapters?.[zone] ?? none();
+export const setChapterProgress = (p, zone, value) => ({...p,chapters:{...p.chapters,[zone]:value}});
+function cleanOne(sh, raw) { // 아는 회차와 문항만 살린다
   const a = obj(raw), out = none(), ln = (s, hi) => typeof s === 'string' && s.length === N && new RegExp(`^[0-${hi}]+$`).test(s), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   const known = (k) => { const m = /^(.+)-(\d+)$/.exec(k); return !!m && !!sh.byId.get(m[1])?.q.has(Number(m[2])); };
   for (const id of sh.byId.keys()) {
@@ -58,6 +62,16 @@ export function clean(sh, raw) { // 아는 회차와 문항만 살린다
   for (const [k, t] of Object.entries(obj(a.memo))) if (known(k) && typeof t === 'string' && t.trim()) out.memo[k] = t.slice(0, MEMO);
   const c = obj(a.cur); if (sh.byId.has(c.id) && int(c.n, 1, N) && ln(c.a, 5) && int(c.from, 0, 1e14)) out.cur = { id: c.id, n: c.n, a: c.a, from: c.from };
   if (Array.isArray(a.at) && sh.byId.has(a.at[0]) && int(a.at[1], 1, N)) out.at = [a.at[0], a.at[1]];
+  return out;
+}
+export function clean(sh, raw, chapterIds) {
+  const out=cleanOne(sh,raw), chapters={}, ids=chapterIds?new Set(chapterIds):null;
+  for(const [zone,record] of Object.entries(obj(raw?.chapters))) {
+    if(!/^\d-\d$/.test(zone)||(ids&&!ids.has(zone)))continue;
+    const p=cleanOne(sh,record);p.cur=null;p.hist={};
+    if(ownWorth(p)||p.at)chapters[zone]=p;
+  }
+  if(Object.keys(chapters).length)out.chapters=chapters;
   return out;
 }
 export const at = (sh, k) => { const m = /^(.+)-(\d+)$/.exec(k ?? ''), r = sh.byId.get(m?.[1]), x = r?.q.get(Number(m[2])); return x ? { r, x, k } : null; };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {shelf,chapterKeys,chapterGather,none,solve,clean,lineOf,mark} from '../core/past.js';
+import {shelf,chapterKeys,chapterGather,none,solve,clean,lineOf,mark,chapterProgress,setChapterProgress,flip,note,worth} from '../core/past.js';
 import {index} from '../core/games.js';
 import {PDF_INDEX} from '../core/past-pdf-index.js';
 
@@ -13,9 +13,19 @@ test('chapter uses only actual concept links, all matches deduplicated and order
  assert.deepEqual(chapterKeys(sh,b,['3-6']),[]);
  assert.deepEqual(chapterGather(sh,b,['3-4']).map(({r,n})=>[r.id,n]),[['newer',[1]],['older',[2]]]);
 });
-test('chapter answers remain standard per-round archive records and survive cleanup',()=>{
- const sh=shelf(raw);let p=solve(none(),'older',2,2);p=solve(p,'newer',1,3);
- const q=clean(sh,p);assert.equal(lineOf(q,'older')[1],'2');assert.equal(lineOf(q,'newer')[0],'3');assert.equal(mark(sh.byId.get('older').q.get(2),2),true);
+test('chapter answers, bookmarks, notes and positions are independent from archive and other chapters',()=>{
+ const sh=shelf(raw);let p=solve(none(),'older',2,1);
+ p=setChapterProgress(p,'3-4',note(flip(solve({...chapterProgress(p,'3-4'),at:['older',2]},'older',2,2),'older-2'),'older-2','챕터 메모'));
+ p=setChapterProgress(p,'3-5',solve(chapterProgress(p,'3-5'),'older',2,3));
+ const q=clean(sh,JSON.parse(JSON.stringify(p)),['3-4','3-5']);const ch=chapterProgress(q,'3-4');
+ assert.equal(lineOf(q,'older')[1],'1');assert.equal(lineOf(ch,'older')[1],'2');assert.equal(lineOf(chapterProgress(q,'3-5'),'older')[1],'3');
+ assert.equal(q.at,null);assert.deepEqual(ch.at,['older',2]);assert.deepEqual(q.star,[]);assert.deepEqual(q.memo,{});assert.deepEqual(ch.star,['older-2']);assert.equal(ch.memo['older-2'],'챕터 메모');
+ assert.equal(mark(sh.byId.get('older').q.get(2),2),true);assert.ok(worth(setChapterProgress(none(),'3-4',ch))>0);
+});
+test('legacy saves retain archive answers but start chapter practice clean',()=>{
+ const sh=shelf(raw),p=clean(sh,solve(none(),'older',2,2));
+ assert.equal(lineOf(p,'older')[1],'2');assert.equal(lineOf(chapterProgress(p,'3-4'),'older')[1],'0');
+ assert.equal(clean(sh,setChapterProgress(p,'9-9',solve(none(),'older',2,2)),['3-4']).chapters,undefined);
 });
 test('PDF-only index covers all 271 known original question references, no source content',()=>{
  const count=Object.values(PDF_INDEX).reduce((n,r)=>n+Object.keys(r.questions).length,0);assert.equal(count,271);
