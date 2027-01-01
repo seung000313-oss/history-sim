@@ -3,13 +3,15 @@
 export const N = 50, LIMIT = 80 * 60, KEEP = 20, MEMO = 500, BLANK = '0'.repeat(N);
 const web = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : null);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const SHARED = { 47: 47, 50: 46, 57: 35, 61: 29, 62: 49, 63: 47, 66: 30, 67: 47, 69: 47, 72: 47 }; // 회차 -> 두 문항이 함께 읽는 자료의 첫 번호
+const shots = (round, n, t) => [...(SHARED[round] === n || SHARED[round] === n - 1 ? [`${round}/p${SHARED[round]}`] : []), ...(t ? [] : [`${round}/${n}`])]; // 글로 옮기지 못한 것은 시험지에서 자른 그림(assets/paper)을 쓴다
 export function shelf(raw) { // 자료를 화면과 채점이 쓰는 모양으로 바꾼다. 모르는 정답과 배점은 null로 둔다
   const list = [], byId = new Map();
   for (const e of raw.exams) {
     if (byId.has(e.id)) continue; const q = new Map(), base = /^https:\/\/cbtbank\.kr\//.test(e.url), pic = `https://cbtbank.kr/images/k1/${e.id}/${e.id}m`;
     e.q.slice(0, N).forEach(([a, p, t, c, x = {}], i) => { // x: 자료 그림(s), 선지 그림(b), 다른 원문 주소(u), 시험지 쪽(d, 모르면 0), 모두 정답(all)
       const n = i + 1, l = [a].flat().filter((v) => Number.isInteger(v) && v >= 1 && v <= 5);
-      q.set(n, { n, a: l.length ? l : null, p: [1, 2, 3].includes(p) ? p : null, all: !!x.all, url: web(x.u) ?? web(e.url + (base ? '-' : '/') + n), t: t || null, c: Array.isArray(c) ? c : null, img: x.s ? `${pic}${n}.gif` : null, pics: x.b ? [1, 2, 3, 4, 5].map((k) => `${pic}${n}b${k}${x.b === 2 ? '-1' : ''}.gif`) : null, page: x.d || null, pdf: x.d === undefined || !web(e.pdf) ? null : e.pdf + (x.d ? `#page=${x.d}` : ''), era: Number(e.era?.[i]) || 0 });
+      q.set(n, { n, a: l.length ? l : null, p: [1, 2, 3].includes(p) ? p : null, all: !!x.all, url: web(x.u) ?? web(e.url + (base ? '-' : '/') + n), t: t || null, c: Array.isArray(c) ? c : null, img: x.s ? `${pic}${n}.gif` : null, pics: x.b ? [1, 2, 3, 4, 5].map((k) => `${pic}${n}b${k}${x.b === 2 ? '-1' : ''}.gif`) : null, page: x.d || null, shots: x.d === undefined ? [] : shots(e.round, n, t), pdf: x.d === undefined || !web(e.pdf) ? null : e.pdf + (x.d ? `#page=${x.d}` : ''), era: Number(e.era?.[i]) || 0 });
     });
     const r = { id: e.id, round: e.round, date: e.date, year: Number(e.date.slice(0, 4)), level: e.label.includes('고급') ? '고급' : '심화', q, url: web(e.url), paper: web(e.paper), fix: web(e.fix), source: e.source };
     r.name = `제${r.round}회 ${r.level}`; byId.set(r.id, r); list.push(r);

@@ -2,7 +2,7 @@
 import { $, $$, esc, icon, live, loop, toast, top as bar } from './ui.js';
 import * as X from '../core/past.js';
 import { sfx } from './audio.js';
-import * as PDF from './past-pdf.js';
+import { hang } from './paper.js';
 import { findSub } from '../core/stage.js';
 
 const NUM = '①②③④⑤', FIVE = [1, 2, 3, 4, 5], redo = new Set(); let C = null, list = null, year = '', sure = '';
@@ -61,9 +61,10 @@ export function chapter(D,S,zone){
 
 const pic = (u, alt, x) => `<img class="pic" src="${esc(u)}" alt="${alt}" data-src="${esc(x.url ?? '')}" loading="eager" decoding="async" referrerpolicy="no-referrer">`;
 function paper(r, x, my, { graded }) {
-  const who = `${r.name} ${x.n}번`, inline=PDF.spec(r,x), key = (k) => graded && (x.all || x.a?.includes(k)), face = (k) => inline ? '<span class="sr">원문 선지</span>' : (`${x.c?.[k - 1]?.trim() ? `<span>${esc(x.c[k - 1])}</span>` : ''}${x.pics ? pic(x.pics[k - 1], `${k}번 선지 그림`, x) : ''}` || '<span class="sr">선지는 시험지에 있습니다</span>');
-  const body = inline ? `<h2 class="q5">${x.n}번${x.p ? ` [${x.p}점]` : ''}</h2>${PDF.panel(inline)}` : x.t ? `<h2 class="q5">${x.n}. ${esc(x.t)}</h2>${x.img ? `<figure>${pic(x.img, `${who} 자료`, x)}</figure>` : ''}` : `<h2 class="q5">${x.n}번${x.p ? ` [${x.p}점]` : ''}</h2><p class="pdf6">원문 자료가 연결되어 있지 않습니다.</p>`;
-  return `<article class="paper5 q6${graded ? ' done5' : ''}">${body}<ol class="opts5${inline||!x.c ? ' bub6' : x.pics ? ' pics' : ''}"${graded ? '' : ` role="radiogroup" aria-label="${who} 선지"`}>${FIVE.map((k) => (graded ? `<li class="opt5${key(k) ? ' ok' : k === my ? ' no' : ''}"><b>${NUM[k - 1]}</b><div>${face(k)}</div>${key(k) ? icon('ok') : k === my ? icon('no') : ''}</li>` : `<li class="in6"><button class="opt5" role="radio" aria-checked="${k === my}" data-q="pick:${k}"${inline?' disabled':''} aria-label="${k}번 ${inline?'':esc(x.c?.[k - 1] ?? '')}"><b>${NUM[k - 1]}</b><div>${face(k)}</div></button></li>`)).join('')}</ol></article>`;
+  const who = `${r.name} ${x.n}번`, bare = !x.t, key = (k) => graded && (x.all || x.a?.includes(k)), face = (k) => `${x.c?.[k - 1]?.trim() ? `<span>${esc(x.c[k - 1])}</span>` : ''}${x.pics ? pic(x.pics[k - 1], `${k}번 선지 그림`, x) : ''}` || '<span class="sr">선지는 위 그림에 있습니다</span>';
+  const cuts = x.shots.map((s) => `<figure class="cut6" data-cut="${s}" data-alt="${who} ${s.includes('p') ? '함께 읽는 자료' : '문제와 선지'}"></figure>`).join('');
+  const body = bare ? `<h2 class="sr">${who}${x.p ? ` ${x.p}점` : ''}</h2>${cuts}` : `${cuts}<h2 class="q5">${x.n}. ${esc(x.t)}</h2>${x.img && !cuts ? `<figure>${pic(x.img, `${who} 자료`, x)}</figure>` : ''}`;
+  return `<article class="paper5 q6${graded ? ' done5' : ''}">${body}<ol class="opts5${bare ? ' bub6' : x.pics ? ' pics' : ''}"${graded ? '' : ` role="radiogroup" aria-label="${who} 선지"`}>${FIVE.map((k) => (graded ? `<li class="opt5${key(k) ? ' ok' : k === my ? ' no' : ''}"><b>${NUM[k - 1]}</b><div>${face(k)}</div>${key(k) ? icon('ok') : k === my ? icon('no') : ''}</li>` : `<li class="in6"><button class="opt5" role="radio" aria-checked="${k === my}" data-q="pick:${k}" aria-label="${k}번 ${esc(x.c?.[k - 1] ?? '')}"><b>${NUM[k - 1]}</b><div>${face(k)}</div></button></li>`)).join('')}</ol></article>`;
 }
 const near = (D, k, zone) => { // 앞뒤 문항. 모음에서 열었으면 모음 안에서 움직인다
   const scope=zone?chapterList(D,zone):list, i = scope?.indexOf(k) ?? -1; if (i >= 0) return [scope[i - 1], scope[i + 1], `${i + 1} / ${scope.length}`]; const { r, x } = X.at(D.B.past, k), v = (n) => (r.q.has(n) ? X.qid(r.id, n) : undefined); return [v(x.n - 1), v(x.n + 1), `${x.n} / ${X.N}`];
@@ -75,8 +76,8 @@ export function gq(D, S, k, zone) {
   <nav class="foot nav6" aria-label="문항 이동"><button class="btn" data-q="hop:${a ?? ''}"${a ? '' : ' disabled'}>이전</button><button class="btn" data-q="${zone?`chapterlist:${zone}`:`sheet:${r.id}`}">${zone?'챕터 목록':'답안지'}</button><button class="btn${graded ? ' pri' : ''}" data-q="hop:${b ?? ''}"${b ? '' : ' disabled'}>다음</button></nav>`;
 }
 export function ready(D, S, id) {
-  const r = D.B.past.byId.get(id); if (!r) return past(D, S); const cur = S.past.cur && D.B.past.byId.get(S.past.cur.id), pdf = [...r.q.values()].filter((x) => !x.t).length;
-  return `${top(`${r.name} 실전`)}<ul class="rule6"><li>50문항을 80분 안에 풉니다. 정답과 점수는 제출한 뒤에 나옵니다.</li><li>앱을 닫아도 시간은 흐르고, 80분이 지나면 저절로 제출됩니다.</li><li>${r.level === '고급' ? '이 회차는 옛 고급 시험입니다. 70점부터 1급, 60점부터 2급입니다.' : '80점부터 1급, 70점부터 2급, 60점부터 3급입니다.'}</li>${pdf > 9 ? '<li>이 회차의 시험지는 게임 화면에서 읽습니다. 원문 자동 로딩이 막히면 시험지 파일을 한 번 가져오십시오.</li>' : ''}${cur ? `<li class="warn">풀던 ${cur.name} 실전은 지워집니다.</li>` : ''}</ul><div class="foot"><button class="btn pri" data-q="begin:${id}">시험 시작</button></div>`;
+  const r = D.B.past.byId.get(id); if (!r) return past(D, S); const cur = S.past.cur && D.B.past.byId.get(S.past.cur.id);
+  return `${top(`${r.name} 실전`)}<ul class="rule6"><li>50문항을 80분 안에 풉니다. 정답과 점수는 제출한 뒤에 나옵니다.</li><li>앱을 닫아도 시간은 흐르고, 80분이 지나면 저절로 제출됩니다.</li><li>${r.level === '고급' ? '이 회차는 옛 고급 시험입니다. 70점부터 1급, 60점부터 2급입니다.' : '80점부터 1급, 70점부터 2급, 60점부터 3급입니다.'}</li>${cur ? `<li class="warn">풀던 ${cur.name} 실전은 지워집니다.</li>` : ''}</ul><div class="foot"><button class="btn pri" data-q="begin:${id}">시험 시작</button></div>`;
 }
 const timer = () => (C.S.past.cur ? X.left(C.S.past.cur, Date.now()) : 0);
 export function real(D, S, v) { // 실전. v가 card면 답안지를 본다
@@ -88,7 +89,7 @@ export function res(D, S, id, i = 0) {
   const r = D.B.past.byId.get(id), h = S.past.hist[id]?.[Number(i) || 0]; if (!h) return past(D, S); const s = X.score(r, h[2]), g = X.gradeOf(r, s), line = h[2].replaceAll('0', '6');
   return `${top(`${r.name} 결과`)}<dl class="nums"><div><dt>점수</dt><dd>${s.got}<small> / ${s.max}</small></dd></div><div><dt>급수</dt><dd>${g ?? '미확인'}</dd></div><div><dt>맞힘</dt><dd>${s.ok}<small> / ${X.N}</small></dd></div><div><dt>걸린 시간</dt><dd>${clock(h[1])}</dd></div></dl>${s.unknown ? `<p class="tip2">정답이나 배점을 확인하지 못한 ${s.unknown}문항은 점수에서 뺐습니다.</p>` : ''}${omr(r, line, { graded: true, to: `at:${id}` })}<div class="foot two"><button class="btn" data-go="card:${id}">회차로 돌아가기</button><button class="btn pri" data-q="review:${id}:${Number(i) || 0}">틀린 문항 보기</button></div>`;
 }
-export function mount(k) { PDF.mount(); // 화면을 그린 뒤 붙이는 것. 실전 시계는 화면을 떠나면 스스로 멈춘다
+export function mount(k) { hang(); // 화면을 그린 뒤 붙이는 것. 실전 시계는 화면을 떠나면 스스로 멈춘다
   if (k !== 'submit' && !['card', 'real'].includes(k)) sure = ''; if (k !== 'real' || !C.S.past.cur) return; if (!timer()) return finish();
   let was = -1; const off = loop(() => { const e = $('.time6'); if (document.body.dataset.phase !== 'real' || !e) return off(); const t = timer(); if (t === was) return; was = t; e.textContent = clock(t); e.classList.toggle('late', t < 600); if (t === 600) live('10분 남았습니다'); if (!t) { off(); finish(); } });
 }
