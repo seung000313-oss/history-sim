@@ -13,7 +13,7 @@ import { faceOf, topic } from '../core/run.js';
 import { IDS } from '../core/games.js';
 
 export const FIELD = { king: '왕과 정치', war: '사건과 전쟁', law: '제도와 조약', folk: '인물과 단체', art: '문화유산', land: '지역과 풍속' }, GRADE = ['', '3급', '2급', '1급'];
-const look = (D, S) => (u) => ({ star: S.star[u.id], n: S.star[u.id] === undefined ? 0 : S.star[u.id] + 1, open: subOpen(D.B, S.star, u.id), walk: !!D.B.world.zones[u.id] && S.star[u.id] >= 1 }), full = (B) => B.stages[0].subs.length * 3;
+const look = (D, S) => (u) => ({ star: S.star[u.id], n: S.star[u.id] === undefined ? 0 : S.star[u.id] + 1, open: subOpen(D.B, S.star, u.id), walk: !!(D.B.world.zones[u.id] ?? D.B.world6?.zones[u.id]) && S.star[u.id] >= 1 }), full = (B) => B.stages[0].subs.length * 3;
 export const range = (D, u) => [u.q * (D.B.steps - 2) + D.B.boss, u.q * D.B.steps + D.B.boss]; // 쉼터에 들르면 판이 줄어든다
 export const fieldNames = (D, k) => D.B.field[k].map((f) => FIELD[f] ?? D.B.stages[Number(f[1]) - 1].name);
 const gateText = (D, n) => `${D.B.stages[n - 1].name}에서 별 ${D.B.star.pass}개, 구역마다 별 1개 이상을 모으고 그림자를 물리치면 열립니다`;

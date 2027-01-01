@@ -3,7 +3,7 @@ export const LORE = ['eulji', 'jangbogo', 'seohui', 'mongju', 'sejong', 'sunsin'
 export const cleanLore = (v) => (Array.isArray(v) ? LORE.filter((k) => v.includes(k)) : []);
 const line = (s) => { const [t, src] = s.split('@@'); return src ? { t: t.trim(), src: src.trim() } : { t: t.trim() }; }, bad = (n, s) => { throw Error(`talk.txt ${n}줄: ${s}`); };
 export function parse(text) {
-  const D = { people: {}, lore: {}, chat: {}, pals: [], walk: {} }; let part = '', p = null, a = null, l = null, out = null, q = null, c = null, zone = '';
+  const D = { people: {}, lore: {}, chat: {}, pals: [], walk: {}, touch: {} }; let part = '', p = null, a = null, l = null, out = null, q = null, c = null, zone = '';
   text.split('\n').forEach((raw, i) => {
     const s = raw.trim(), n = i + 1, h = s[0], rest = s.slice(1).trim(); if (!s || s.startsWith('//')) return; if (s.startsWith('== ')) { part = s.slice(3); return; }
     if (part === 'people') {
@@ -13,6 +13,7 @@ export function parse(text) {
       else if (s.startsWith('??')) { q = { k: 'ask', t: s.slice(2).trim(), opts: [] }; l.beats.push(q); } else if (s.startsWith('[]')) { const o = { q: s.slice(2).trim(), beats: [] }; q.opts.push(o); out = o.beats; } else if (s === ']') { out = l.beats; q = null; } else if (h === '!') { const [v, x] = rest.split(' '); out.push({ k: 'fx', v, x }); } else { const m = /^(\w+): (.+)$/.exec(s) ?? bad(n, s); out.push({ k: 'say', who: m[1], ...line(m[2]) }); }
     } else if (part === 'chat' || part === 'pals') {
       if (h === '#') zone = rest; else if (h === '@') { c = { who: rest.split(' '), say: [] }; (part === 'pals' ? D.pals : (D.chat[zone] ??= [])).push(c); } else { const m = /^(\w+): (.+)$/.exec(s) ?? bad(n, s); c.say.push([m[1], m[2]]); }
+    } else if (part === 'touch') { const [kinds, verb, bit, sfx, ...lines] = s.split('|').map((v) => v.trim()); if (!lines.length) bad(n, s); for (const k of kinds.split(',')) D.touch[k] = { verb, bit, sfx, lines };
     } else if (part === 'walk') { if (h === '#') zone = rest; else { const [name, dress, ...lines] = s.split('|').map((v) => v.trim()); (D.walk[zone] ??= []).push({ name, dress, lines }); } } else bad(n, s);
   }); return D;
 }
