@@ -16,3 +16,10 @@ export function route(G, from, to) { // 가장 짧은 길. 막힌 곳을 누르�
 }
 export const near = (l, x, y, r = 34) => l.reduce((b, v) => { const d = Math.hypot(v.x - x, (v.y - y) * 1.2) - (v.r ?? 0); return d < r && (!b || d < b.d) ? { v, d } : b; }, null)?.v ?? null;
 export const cleanRoam = (maps = {}, v) => Object.fromEntries(Object.keys(maps).filter((k) => Array.isArray(v?.[k])).map((k) => [k, maps[k].finds.map(([id]) => id).filter((id) => v[k].includes(id))]).filter(([, l]) => l.length));
+// 구역을 함께 걷는 일행. 드물게 나오던 사람부터 차례로 돌려 최대 네 명, 기본 세 사람은 번갈아 채운다. more는 합류한 뒤에만 나오는 사람의 말이다
+export function company(cast, more, joined, me, turn, base = ['red', 'blue', 'yellow']) {
+  const spin = (l) => l.map((_, i) => l[(i + turn) % l.length]), all = { ...cast, ...Object.fromEntries(Object.entries(more ?? {}).filter(([k]) => joined.includes(k))) }, k = Object.keys(all).filter((v) => v !== me), rare = spin(k.filter((v) => !base.includes(v))).slice(0, 4), old = spin(k.filter((v) => base.includes(v))); return [...rare, ...old.slice(0, Math.max(1, 4 - rare.length))].map((v) => [v, all[v]]);
+}
+export function sails(docks, d, lock) { // 이 나루에서 갈 수 있는 곳. 강은 같은 강끼리, 항구는 항구끼리 이어진다
+  const l = docks.filter((o) => o !== d && ((o.water === d.water && d.water !== '바다') || (o.port && d.port))); return { near: !!d.b, away: l.filter((o) => !lock(o.z)), shut: l.filter((o) => lock(o.z)).length };
+}
